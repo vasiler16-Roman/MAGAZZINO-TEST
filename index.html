@@ -345,19 +345,23 @@ function dialogoRestituzione(a,ricarica){var q=el('input',{type:'number',min:'1'
 /* ---------- presso i clienti ---------- */
 var fCli={mod:'',cli:''};
 function tagScad(r){if(r.scadenza==='')return tagS('nessuna scadenza');var g=r.giorni_residui;return tagS(r.scadenza==='scaduta'?'scaduta da '+(-g)+(g===-1?' giorno':' giorni'):(g===0?'scade oggi':g+(g===1?' giorno':' giorni')),r.scadenza==='ok'?'ok':(r.scadenza==='scaduta'?'err':'att'))}
-function vClienti(main){api('pressoClienti').then(function(j){testata(main,'Presso i clienti',el('button',{class:'sec',onclick:function(){vClienti(main)}},'Aggiorna'));
+function vClienti(main){Promise.all([api('pressoClienti'),api('venditeClienti')]).then(function(rs){var j=rs[0],v=rs[1];testata(main,'Presso i clienti',el('button',{class:'sec',onclick:function(){vClienti(main)}},'Aggiorna'));
  if(!j.ok){main.append(el('div',{class:'msg'},j.msg||j.error));return}
- var nomi=[];j.righe.forEach(function(r){if(nomi.indexOf(r.cliente)<0)nomi.push(r.cliente)});nomi.sort();
- var sm=sel([['','Tutte'],['VISIONE','In visione'],['CONTO_VENDITA','In conto vendita']],fCli.mod),sc=sel([['','Tutti i clienti']].concat(nomi.map(function(n){return[n,n]})),fCli.cli);
- var ris=el('div');
- function disegnaT(){fCli.mod=sm.value;fCli.cli=sc.value;var r=j.righe.filter(function(x){return(!fCli.mod||x.modalita===fCli.mod)&&(!fCli.cli||x.cliente===fCli.cli)});
-  ris.replaceChildren(tab(['Cliente','Modalita\'','Kit','Codice','Q.ta','Dal','Scadenza','Rif.',''],r.map(function(x){var az=el('div',{class:'azioni',style:'margin:0'});
-   if(perm.scarico)az.append(el('button',{class:'sec',onclick:function(){dialogoVendiPresso(x,function(){vClienti(main)})}},'Venduto'));
-   if(perm.restituzione)az.append(el('button',{class:'sec',onclick:function(){dialogoRestituzione({id_assegnazione:x.id_assegnazione,codice:x.codice,residuo:x.residuo,verso:x.cliente,da:x.kit||'il magazzino di origine'},function(){vClienti(main)})}},'Riconsegna'));
-   if(perm.gestisci_guest&&x.modalita==='VISIONE')az.append(el('button',{class:'sec',onclick:function(){dialogoProroga(x,function(){vClienti(main)})}},'Proroga'));
-   return[x.cliente,x.modalita==='VISIONE'?'visione':'conto vendita',x.kit||'-',cod(x.codice),x.residuo,x.dal,x.modalita==='VISIONE'?x.data_scadenza+' ':'',x.riferimento,az]}).map(function(row,i){if(r[i].modalita==='VISIONE')row[6]=el('span',null,r[i].data_scadenza+' ',tagScad(r[i]));else row[6]=tagScad(r[i]);return row}),{num:[4],vuoto:'Nessun pezzo presso i clienti.'}))}
- sm.onchange=disegnaT;sc.onchange=disegnaT;
- main.append(el('p',{class:'tenue',style:'margin-top:0'},'Pezzi lasciati in visione (con scadenza) o in conto vendita (senza scadenza). Un pezzo resta presso il cliente finche\' non viene venduto o riconsegnato.'),el('div',{class:'filtri'},campo('Modalita\'',sm),campo('Cliente',sc)),ris);disegnaT()})}
+ var vis=j.righe.filter(function(x){return x.modalita==='VISIONE'}),cv=j.righe.filter(function(x){return x.modalita!=='VISIONE'}),ven=v.ok?v.righe:[];
+ var nomi=[];j.righe.concat(ven).forEach(function(r){if(r.cliente&&nomi.indexOf(r.cliente)<0)nomi.push(r.cliente)});nomi.sort();
+ var sc=sel([['','Tutti i clienti']].concat(nomi.map(function(n){return[n,n]})),fCli.cli),ris=el('div');
+ function bott(x,vendi,proroga){var az=el('div',{class:'azioni',style:'margin:0'});
+  if(vendi&&perm.scarico)az.append(el('button',{class:'sec',onclick:function(){dialogoVendiPresso(x,function(){vClienti(main)})}},'Venduto'));
+  if(perm.restituzione)az.append(el('button',{class:'sec',onclick:function(){dialogoRestituzione({id_assegnazione:x.id_assegnazione,codice:x.codice,residuo:x.residuo,verso:x.cliente,da:x.kit||'il magazzino di origine'},function(){vClienti(main)})}},'Riconsegna'));
+  if(proroga&&perm.gestisci_guest)az.append(el('button',{class:'sec',onclick:function(){dialogoProroga(x,function(){vClienti(main)})}},'Proroga'));return az}
+ function disegnaT(){fCli.cli=sc.value;var f=function(x){return!fCli.cli||x.cliente===fCli.cli};
+  var a=vis.filter(f),b=cv.filter(f),c=ven.filter(f);
+  ris.replaceChildren(el('h2',null,'In visione'),el('p',{class:'tenue',style:'margin-top:0'},'Pezzi lasciati al cliente in prova, con scadenza. Restano suoi finche\' non vengono venduti o riconsegnati.'),
+   tab(['Cliente','Kit','Codice','Q.ta','Dal','Scadenza','Rif.',''],a.map(function(x){return[x.cliente,x.kit||'-',cod(x.codice),x.residuo,x.dal,el('span',null,x.data_scadenza+' ',tagScad(x)),x.riferimento,bott(x,true,true)]}),{num:[3],vuoto:'Nessun pezzo in visione.'}),
+   el('h2',null,'Venduto'),el('p',{class:'tenue',style:'margin-top:0'},'Vendite registrate, piu\' recenti per prime. In cima i pezzi in conto vendita: sono dal cliente ma ancora da registrare come venduti (nessuna scadenza).'),
+   tab(['Cliente','Stato','Kit','Codice','Q.ta','Data','Rif.',''],b.map(function(x){return[x.cliente,tagS('in conto vendita','att'),x.kit||'-',cod(x.codice),x.residuo,x.dal,x.riferimento,bott(x,true,false)]}).concat(c.map(function(x){return[x.cliente,tagS('venduto','ok'),x.kit||'-',cod(x.codice),x.quantita,x.data,x.riferimento,'']})),{num:[4],vuoto:'Nessuna vendita registrata.'}))}
+ sc.onchange=disegnaT;
+ main.append(el('div',{class:'filtri'},campo('Cliente',sc)),ris);disegnaT()})}
 function dialogoOrigine(o){var sc=sel(o.pezzi.map(function(p){return[p.codice,p.codice+' ('+p.max+')']})),q=el('input',{type:'number',min:'1',max:'9999',value:'1'});
  sc.onchange=function(){var p=o.pezzi.filter(function(x){return x.codice===sc.value})[0];q.max=String(p.max);if(Number(q.value)>p.max)q.value=String(p.max)};return{sc:sc,q:q}}
 function campoCliente(){var c=el('input',{list:'dlCli',maxlength:120,placeholder:'Nome del cliente',autocomplete:'off'}),dl=el('datalist',{id:'dlCli'});api('clientiElenco').then(function(j){if(j.ok)j.clienti.forEach(function(n){dl.append(el('option',{value:n}))})});return{c:c,dl:dl}}
