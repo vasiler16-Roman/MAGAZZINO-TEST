@@ -101,8 +101,7 @@ function schermataPassword(){
 function home(){
  var t=[];
  if(perm.consulta)t.push(el('button',{class:'tile',onclick:vCerca},el('b',null,'Cerca o scansiona un codice'),el('span',null,'Dov\'e\' il pezzo e quanti ce ne sono')));
- if(perm.scarico)t.push(el('button',{class:'tile',onclick:vRapporto},el('b',null,'Scarico da rapporto'),el('span',null,'Registra i pezzi usati o venduti in un intervento')));
- if(perm.trasferimento||perm.assegnazione||perm.restituzione)t.push(el('button',{class:'tile',onclick:vSposta},el('b',null,'Sposta, assegna, restituisci'),el('span',null,'Kit tra magazzini, pezzi ai tecnici, restituzioni')));
+  if(perm.trasferimento||perm.assegnazione||perm.restituzione)t.push(el('button',{class:'tile',onclick:vSposta},el('b',null,'Sposta, assegna, restituisci'),el('span',null,'Kit tra magazzini, pezzi ai tecnici, restituzioni')));
  pagina('Magazzino Spektra',null,el('div',null,el('p',{class:'tenue'},'Ciao '+(utente.nome||utente.username)+'.'),t.length?t:el('p',{class:'msg'},'Il tuo account non ha operazioni abilitate. Chiedi al Moderatore.')))}
 var tornaHome=home;
 
@@ -148,38 +147,6 @@ function vCerca(inizio){
   o.append(card);ris.replaceChildren(o)}
  var f=el('form',{onsubmit:function(e){e.preventDefault();if(c.value.trim())vai(c.value)}},campo('Codice',c),el('button',{class:'btn',type:'submit'},'Cerca'),perm.scansiona?el('button',{class:'btn sec',type:'button',onclick:function(){apriCam('Inquadra il codice del pezzo o del kit',vai)}},'Scansiona con la fotocamera'):null);
  magazzini().then(function(){pagina('Cerca un codice',home,el('div',null,f,ris));if(typeof inizio==='string')vai(inizio)})}
-
-/* ---------- scarico da rapporto ---------- */
-function vRapporto(){Promise.all([magazzini(),api('clientiElenco')]).then(function(rs){var mags=rs[0],cl=rs[1];
- var meccanico=mags.filter(function(m){return m.tipo==='officina_mobile'});
- var nr=el('input',{maxlength:60,placeholder:'Es. 6421',autocomplete:'off'}),dt=el('input',{type:'date',max:oggiIso(),value:oggiIso()}),cli=el('input',{list:'dlRap',maxlength:120,autocomplete:'off',placeholder:'Nome del cliente'}),dl=el('datalist',{id:'dlRap'}),
-  tec=el('input',{maxlength:60,placeholder:'Facoltativo'}),cz=sel([['assistenza','Uso in assistenza'],['vendita','Vendita']]),
-  luogo=sel(mags.map(function(m){return[m.id_magazzino,m.nome+(m.tipo==='officina_mobile'?' (furgone)':'')]}),(meccanico[0]||mags[0]||{}).id_magazzino),nota=el('input',{maxlength:150}),err=el('div'),righe=el('div'),disp=[],idr=nuovoId();
- if(cl.ok)cl.clienti.forEach(function(n){dl.append(el('option',{value:n}))});
- function riga(){var s=sel([['','Scegli il pezzo...']].concat(disp.map(function(d,i){return[String(i),d.codice+(d.descrizione?' - '+d.descrizione:'')+' | '+(d.id_kit?'kit '+d.kit:'sciolto')+' ('+d.disponibile+')']}))),q=el('input',{type:'number',inputmode:'numeric',min:'1',max:'9999',value:'1','aria-label':'Quantita'}),
-   sc=perm.scansiona?el('button',{class:'btn sec pic',type:'button'},'Scansiona'):null,rm=el('button',{class:'btn sec pic',type:'button'},'Togli'),r=el('div',{class:'card'},el('div',{class:'riga'},s,q),el('div',{class:'riga'},sc,rm));
-  s.onchange=function(){var d=disp[Number(s.value)];if(d){q.max=String(d.disponibile);if(Number(q.value)>d.disponibile)q.value=String(d.disponibile)}};rm.onclick=function(){r.remove()};
-  if(sc)sc.onclick=function(){apriCam('Inquadra il codice del pezzo',function(c){var i=disp.findIndex(function(d){return d.codice===c});if(i<0){avviso('Il codice '+c+' non e\' disponibile in questo luogo di prelievo.',true);return}s.value=String(i);s.onchange();avviso('Scelto '+c)})};
-  r.dati=function(){var d=disp[Number(s.value)];return s.value===''?null:{codice:d.codice,quantita:Number(q.value),id_kit:d.id_kit,qmax:d.disponibile,desc:d.codice+(d.id_kit?' (kit '+d.kit+')':'')}};return r}
- function caricaDisp(){righe.replaceChildren(el('p',{class:'tenue'},'Carico i pezzi disponibili...'));api('rapportoDisponibile',{id_magazzino:luogo.value}).then(function(j){if(!j.ok){erroreBox(righe,j);return}disp=j.righe;righe.replaceChildren();if(!disp.length){righe.append(el('div',{class:'msg'},'In '+j.magazzino+' non ci sono pezzi disponibili: scegli un altro luogo di prelievo.'));return}righe.append(riga())})}
- luogo.onchange=caricaDisp;
- function avanti(){err.replaceChildren();var rr=[].slice.call(righe.children).filter(function(x){return x.dati}).map(function(x){return x.dati()}).filter(Boolean),n=nr.value.trim();
-  if(!n)return erroreBox(err,{msg:'Scrivi il numero del rapporto.'});if(!cli.value.trim())return erroreBox(err,{msg:'Indica il cliente.'});
-  if(!dt.value||dt.value>oggiIso())return erroreBox(err,{msg:'La data dell\'intervento non puo\' essere vuota ne\' nel futuro.'});if(!rr.length)return erroreBox(err,{msg:'Aggiungi almeno un pezzo.'});
-  var visti={};for(var i=0;i<rr.length;i++){var k=rr[i].codice+'|'+rr[i].id_kit;if(visti[k])return erroreBox(err,{msg:'Il pezzo '+rr[i].codice+' e\' ripetuto: unisci le quantita\'.'});visti[k]=1;if(!qtaOk(String(rr[i].quantita))||rr[i].quantita>rr[i].qmax)return erroreBox(err,{msg:'Quantita\' non valida per '+rr[i].codice+' (disponibili '+rr[i].qmax+').'})}
-  api('rapportoVerifica',{n_rapporto:n,data_evento:dt.value,cliente:cli.value}).then(function(v){if(!v.ok)return erroreBox(err,v);
-   if(v.gia_scaricato)return erroreBox(err,{msg:'Il rapporto '+n+' risulta gia\' scaricato il '+v.scarico.data+' per '+v.scarico.cliente+'. Non puoi scaricarlo due volte.'});
-   riepilogo(n,rr,v.presso_cliente||[])})}
- function riepilogo(n,rr,presso){var e2=el('div'),b=el('button',{class:'btn'},'Conferma scarico');
-  b.onclick=function(){occupato(b,function(){return api('scaricoDaRapporto',{n_rapporto:n,data_evento:dt.value,cliente:cli.value,tecnico:tec.value,causale:cz.value,id_magazzino:luogo.value,nota:nota.value,righe:rr.map(function(r){return{codice:r.codice,quantita:r.quantita,id_kit:r.id_kit}}),id_richiesta:idr})}).then(function(r){
-   if(!r.ok){erroreBox(e2,r);return}avviso(r.gia_eseguita?'Richiesta gia\' eseguita.':'Rapporto '+n+' scaricato: '+r.pezzi+(r.pezzi===1?' pezzo.':' pezzi.'));home()})};
-  pagina('Conferma lo scarico',function(){vRapporto()},el('div',null,el('div',{class:'card'},el('p',null,'Rapporto ',el('b',null,n),' del ',dt.value),el('p',null,'Cliente: ',el('b',null,cli.value.trim()),tec.value.trim()?' - tecnico '+tec.value.trim():''),el('p',null,'Causale: ',el('b',null,cz.value==='vendita'?'Vendita':'Uso in assistenza')),el('p',null,'Prelievo da: ',el('b',null,luogo.options[luogo.selectedIndex].text))),
-   el('div',{class:'card'},rr.map(function(r){return el('div',{class:'pos'},el('span',{class:'cod'},r.desc),el('b',null,r.quantita))})),
-   presso.length?el('div',{class:'msg'},'Attenzione: presso questo cliente risultano ancora pezzi '+presso.map(function(p){return p.codice+' ('+(p.modalita==='VISIONE'?'in visione':'in conto vendita')+')'}).join(', ')+'. Se il pezzo del rapporto e\' uno di questi, non scaricarlo da qui: usa "Venduto" nel portale, in Presso i clienti.'):null,
-   el('p',{class:'tenue'},'I pezzi escono dal magazzino. Controlla che i dati coincidano con il rapporto.'),b,e2,el('button',{class:'btn sec',onclick:function(){vRapporto()}},'Torna indietro')))}
- pagina('Scarico da rapporto',home,el('div',null,el('p',{class:'tenue'},'Il pezzo si sceglie tra quelli disponibili nel luogo di prelievo, cosi\' il codice e\' sempre quello esatto.'),campo('N. rapporto',nr),campo('Data intervento',dt),campo('Cliente',cli),dl,campo('Tecnico',tec),campo('Causale',cz),campo('Prelevare da (di solito il tuo furgone)',luogo),campo('Nota (facoltativa)',nota),el('h2',null,'Materiale'),righe,
-  el('button',{class:'btn sec',type:'button',onclick:function(){if(disp.length)righe.append(riga())}},'Aggiungi un altro pezzo'),err,el('button',{class:'btn',onclick:avanti},'Controlla e scarica')));
- caricaDisp()})}
 
 /* ---------- sposta, assegna, restituisci ---------- */
 function vSposta(){
