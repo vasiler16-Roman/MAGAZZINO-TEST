@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prova accesso e permessi - Magazzino Spektra v5 (SOLO PROVA)</title>
+<style>
+  body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:0;background:#f3f5f8;color:#1b2430}
+  header{background:#243447;color:#fff;padding:14px 18px;font-size:18px}
+  header small{display:block;opacity:.75;font-size:12px;margin-top:2px}
+  main{max-width:920px;margin:0 auto;padding:14px}
+  section{background:#fff;border:1px solid #d9dee6;border-radius:8px;padding:14px;margin-bottom:14px}
+  h2{font-size:16px;margin:0 0 10px}
+  label{display:block;font-size:13px;margin:8px 0 3px;color:#445}
+  input,select{width:100%;box-sizing:border-box;padding:9px;border:1px solid #b9c1cd;border-radius:6px;font-size:15px}
+  button{padding:9px 14px;border:0;border-radius:6px;background:#2f6db5;color:#fff;font-size:14px;cursor:pointer;margin:8px 8px 0 0}
+  button.sec{background:#6b7785}button.warn{background:#b5532f}
+  .row{display:flex;gap:10px;flex-wrap:wrap}.row>div{flex:1;min-width:180px}
+  pre{background:#101820;color:#cfe3ff;padding:10px;border-radius:6px;overflow:auto;max-height:260px;font-size:12px;white-space:pre-wrap;word-break:break-word}
+  table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #e3e7ee;padding:6px;text-align:left;vertical-align:top}
+  .perm{display:inline-block;width:49%;font-size:13px}.perm input{width:auto;margin-right:6px}
+  #temp{display:none;background:#fff4d6;border:2px solid #e0a800;padding:12px;border-radius:8px;margin-bottom:14px}
+  #temp b{font-size:22px;letter-spacing:1px;user-select:all}
+  .msg{padding:8px 10px;border-radius:6px;margin-top:10px;font-size:14px}.ok{background:#e1f5e6}.ko{background:#fbe3e0}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<header>Prova accesso e permessi - Magazzino Spektra v5<small>Pagina di prova per la copia di test. Non e' l'app. La password resta nel tuo browser e va solo allo script di prova; il token vive solo in questa pagina.</small></header>
+<main>
+<section id="sAccesso">
+  <h2>1. Accesso</h2>
+  <label>Indirizzo dello script di prova (…/exec)</label>
+  <input id="url" value="https://script.google.com/macros/s/AKfycbwYQ3sk1DL38Lmmze4g0leH4QAgaiIuby_4tP8ES5bhIWgBC1fpD5Ree0XW2lc0YZNH/exec">
+  <div class="row"><div><label>Nome utente</label><input id="u" autocomplete="username"></div><div><label>Password</label><input id="p" type="password" autocomplete="current-password"></div></div>
+  <button id="bLogin">Accedi</button>
+  <div id="msgLogin"></div>
+</section>
+
+<div id="temp"></div>
+
+<div id="pannello" class="hide">
+  <section>
+    <h2>2. Il mio account</h2>
+    <div id="chi"></div>
+    <button id="bChi" class="sec">Aggiorna i miei dati</button>
+    <button id="bLogout" class="warn">Esci</button>
+    <h2 style="margin-top:16px">Cambia la mia password</h2>
+    <div class="row"><div><label>Password attuale</label><input id="pv" type="password" autocomplete="current-password"></div><div><label>Nuova password (almeno 12 caratteri, 3 tipi)</label><input id="pn" type="password" autocomplete="new-password"></div></div>
+    <button id="bCambia">Cambia password</button>
+  </section>
+
+  <section>
+    <h2>3. Utenti</h2>
+    <button id="bUtenti" class="sec">Aggiorna elenco</button>
+    <div id="tab"></div>
+    <h2 style="margin-top:16px">Crea utente</h2>
+    <div class="row"><div><label>Nome utente (minuscole, numeri . _ -)</label><input id="nu"></div><div><label>Nome e cognome</label><input id="nn"></div>
+    <div><label>Ruolo</label><select id="nr"><option value="guest">guest</option><option value="admin">admin</option></select></div></div>
+    <button id="bCrea">Crea utente</button>
+  </section>
+
+  <section>
+    <h2>4. Gestione di un utente</h2>
+    <label>Utente</label><select id="sel"></select>
+    <button id="bSosp" class="warn">Sospendi</button><button id="bRiat">Riattiva</button><button id="bSbl" class="sec">Sblocca accesso</button><button id="bReset" class="warn">Reimposta password</button>
+    <div class="row"><div><label>Cambia ruolo (solo Moderatore)</label><select id="rr"><option value="guest">guest</option><option value="admin">admin</option></select></div></div>
+    <button id="bRuolo" class="sec">Applica ruolo</button>
+    <h2 style="margin-top:16px">Permessi</h2>
+    <div id="perm"></div>
+    <button id="bPerm">Applica permessi</button>
+  </section>
+
+  <section>
+    <h2>6. Kit e composizione (fase 4)</h2>
+    <button id="bKit" class="sec">Carica elenco kit</button>
+    <label>Kit</label><select id="kSel"></select>
+    <button id="bKDet" class="sec">Mostra composizione</button>
+    <button id="bKProp" class="sec">Proponi dal contenuto attuale</button>
+    <div id="kDet"></div>
+    <div id="kMod" class="hide">
+      <h2 style="margin-top:16px">Composizione da salvare</h2>
+      <div id="kRighe"></div>
+      <button id="bKSalva">Salva composizione</button>
+    </div>
+  </section>
+  <section>
+    <h2>7. Trasferimento di un kit (fase 4)</h2>
+    <p style="margin:0 0 6px;font-size:13px">Usa il kit scelto nella sezione 6. Il kit completo cambia magazzino: nessuna copia, stesso contenuto.</p>
+    <button id="bMag" class="sec">Carica magazzini</button>
+    <label>Magazzino di destinazione</label><select id="tDest"></select>
+    <label>Nota (facoltativa)</label><input id="tNota" maxlength="200">
+    <button id="bTrasf" class="warn">Trasferisci il kit</button>
+    <button id="bStor" class="sec">Mostra storico del kit</button>
+    <div id="tEsito"></div>
+  </section>
+  <section>
+    <h2>8. Pezzi sciolti, assegnazioni e restituzioni (fase 4)</h2>
+    <p style="margin:0 0 6px;font-size:13px">Usa i magazzini caricati nella sezione 7 (premi "Carica magazzini").</p>
+    <label>Codice articolo (esatto, come in archivio)</label><input id="aCod">
+    <div class="row"><div><label>Quantita'</label><input id="aQ" type="number" min="1" step="1" value="1"></div><div><label>Magazzino di partenza (per pezzi sciolti)</label><select id="aOrig"></select></div></div>
+    <button id="bCS" class="sec">Carica pezzi sciolti nel magazzino di partenza</button>
+    <button id="bAsg" class="warn">Assegna dal magazzino di partenza al magazzino di destinazione (sez. 7)</button>
+    <button id="bAsgK" class="warn">Assegna prelevando dal kit scelto (sez. 6)</button>
+    <button id="bSc" class="sec">Mostra pezzi sciolti</button>
+    <button id="bAsgL" class="sec">Mostra assegnazioni aperte</button>
+    <div id="aEsito"></div>
+    <div id="aTab"></div>
+  </section>
+  <section>
+    <h2>5. Registro accessi (solo Moderatore)</h2>
+    <button id="bLog" class="sec">Mostra ultimi 50 eventi</button>
+    <div id="log"></div>
+  </section>
+</div>
+
+<section><h2>Risposte dello script (utile per diagnosi)</h2><pre id="raw">-</pre></section>
+</main>
+<script>
+(function(){
+'use strict';
+var ELENCO=['consulta','scansiona','ocr','manuale','carico','scarico','trasferimento','assegnazione','restituzione','rettifica','crea_codici','gestisci_kit','gestisci_magazzini','elimina','dashboard','storico','esporta','gestisci_guest','gestisci_utenti'];
+var token=null, utenti=[], io=function(i){return document.getElementById(i)};
+function msg(el,t,ok){el.textContent='';var d=document.createElement('div');d.className='msg '+(ok?'ok':'ko');d.textContent=t;el.appendChild(d)}
+function api(op,extra){
+  var b=Object.assign({v:5,op:op,token:token},extra||{});
+  return fetch(io('url').value.trim(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)})
+    .then(function(r){return r.text()}).then(function(t){
+      var j; try{j=JSON.parse(t)}catch(e){j={ok:false,error:'risposta_non_json',msg:t.slice(0,200)}}
+      io('raw').textContent=JSON.stringify(redigi(j),null,1); return j;
+    }).catch(function(e){var j={ok:false,error:'rete',msg:String(e)};io('raw').textContent=JSON.stringify(j);return j});
+}
+function redigi(j){var c=JSON.parse(JSON.stringify(j)); if(c.token)c.token='(token ricevuto, nascosto)'; if(c.passwordTemporanea)c.passwordTemporanea='(mostrata nel riquadro giallo)'; return c}
+function mostraTemp(j){
+  var t=io('temp'); if(!j.passwordTemporanea){return}
+  t.textContent=''; var p=document.createElement('div'); p.textContent='Password temporanea (mostrata UNA SOLA VOLTA, comunicala all\'utente: dovra\' cambiarla al primo accesso):'; t.appendChild(p);
+  var b=document.createElement('b'); b.textContent=j.passwordTemporanea; t.appendChild(b); t.style.display='block';
+}
+function nascondiTemp(){io('temp').style.display='none';io('temp').textContent=''}
+function mostraChi(u){
+  var el=io('chi'); el.textContent=u.nome+' ('+u.username+') - ruolo: '+u.ruolo+' - stato: '+u.stato+(u.must_change?' - DEVI CAMBIARE LA PASSWORD':'')+'. Permessi: '+(u.permessi.join(', ')||'nessuno');
+}
+function dopoLogin(j){token=j.token; io('pannello').classList.remove('hide'); mostraChi(j.utente); io('p').value=''; if(!j.utente.must_change) elencoUtenti();}
+io('bLogin').onclick=function(){
+  nascondiTemp(); token=null;
+  api('login',{username:io('u').value,password:io('p').value}).then(function(j){
+    if(j.ok){msg(io('msgLogin'),'Accesso riuscito.',true);dopoLogin(j)} else {msg(io('msgLogin'),j.msg||j.error,false);io('pannello').classList.add('hide')}
+  });
+};
+io('p').addEventListener('keydown',function(e){if(e.key==='Enter')io('bLogin').click()});
+io('bChi').onclick=function(){api('chi').then(function(j){if(j.ok)mostraChi(j.utente)})};
+io('bLogout').onclick=function(){api('logout').then(function(){token=null;io('pannello').classList.add('hide');nascondiTemp();msg(io('msgLogin'),'Sei uscito.',true)})};
+io('bCambia').onclick=function(){
+  api('cambiaPassword',{vecchia:io('pv').value,nuova:io('pn').value}).then(function(j){
+    alert(j.ok?'Password cambiata.':(j.msg||j.error)); if(j.ok){io('pv').value='';io('pn').value='';api('chi').then(function(k){if(k.ok){mostraChi(k.utente);elencoUtenti()}})}
+  });
+};
+function elencoUtenti(){
+  api('utenti').then(function(j){
+    var tab=io('tab'); tab.textContent=''; var sel=io('sel'); sel.textContent='';
+    if(!j.ok){msg(tab,j.msg||j.error,false);return}
+    utenti=j.utenti;
+    var t=document.createElement('table'), h=t.insertRow(); ['ID','Utente','Nome','Ruolo','Stato','Bloccato'].forEach(function(x){var c=document.createElement('th');c.textContent=x;h.appendChild(c)});
+    utenti.forEach(function(u){var r=t.insertRow();[u.id,u.username,u.nome,u.ruolo,u.stato,u.bloccato?'si':'no'].forEach(function(x){r.insertCell().textContent=x});
+      var o=document.createElement('option');o.value=u.id;o.textContent=u.username+' ('+u.ruolo+')';sel.appendChild(o)});
+    tab.appendChild(t); disegnaPerm();
+  });
+}
+io('bUtenti').onclick=elencoUtenti;
+function utSel(){return utenti.filter(function(u){return u.id===io('sel').value})[0]}
+function disegnaPerm(){
+  var box=io('perm'); box.textContent=''; var u=utSel(); if(!u)return;
+  ELENCO.forEach(function(k){var l=document.createElement('label');l.className='perm';var c=document.createElement('input');c.type='checkbox';c.dataset.k=k;c.checked=u.permessi.indexOf(k)>=0;l.appendChild(c);l.appendChild(document.createTextNode(k));box.appendChild(l)});
+}
+io('sel').onchange=disegnaPerm;
+io('bCrea').onclick=function(){nascondiTemp();api('utenteCrea',{username:io('nu').value,nome:io('nn').value,ruolo:io('nr').value}).then(function(j){if(j.ok){mostraTemp(j);elencoUtenti()}else alert(j.msg||j.error)})};
+function modifica(extra,ok){var u=utSel();if(!u){alert('Scegli un utente');return}api('utenteModifica',Object.assign({id:u.id},extra)).then(function(j){if(j.ok){elencoUtenti();if(ok)alert(ok)}else alert(j.msg||j.error)})}
+io('bSosp').onclick=function(){modifica({stato:'sospeso'},'Utente sospeso: le sue sessioni sono state chiuse subito.')};
+io('bRiat').onclick=function(){modifica({stato:'attivo'},'Utente riattivato.')};
+io('bRuolo').onclick=function(){modifica({ruolo:io('rr').value},'Ruolo cambiato.')};
+io('bSbl').onclick=function(){var u=utSel();if(!u)return;api('sblocca',{id:u.id}).then(function(j){alert(j.ok?'Sbloccato.':(j.msg||j.error));if(j.ok)elencoUtenti()})};
+io('bReset').onclick=function(){var u=utSel();if(!u)return;nascondiTemp();api('reimpostaPassword',{id:u.id}).then(function(j){if(j.ok){mostraTemp(j);elencoUtenti()}else alert(j.msg||j.error)})};
+io('bPerm').onclick=function(){
+  var u=utSel();if(!u)return; var p={}; Array.prototype.forEach.call(io('perm').querySelectorAll('input'),function(c){p[c.dataset.k]=c.checked});
+  api('permessiImposta',{id:u.id,permessi:p}).then(function(j){alert(j.ok?'Permessi aggiornati (validi subito).':(j.msg||j.error));elencoUtenti()});
+};
+io('bLog').onclick=function(){
+  api('log',{n:50}).then(function(j){var el=io('log');el.textContent='';if(!j.ok){msg(el,j.msg||j.error,false);return}
+    var t=document.createElement('table');j.righe.forEach(function(r){var tr=t.insertRow();[r.data_ora,r.utente,r.evento,r.esito,r.dettaglio].forEach(function(x){tr.insertCell().textContent=x})});el.appendChild(t)});
+};
+
+var kits=[], kRighe=[];
+function kitSel(){return io('kSel').value}
+io('bKit').onclick=function(){api('kitElenco').then(function(j){if(!j.ok){alert(j.msg||j.error);return}kits=j.kit;var sl=io('kSel'),prec=sl.value;sl.textContent='';kits.forEach(function(k){var o=document.createElement('option');o.value=k.id_kit;o.textContent=k.nome+' ['+(k.magazzino||'-')+'] '+k.stato+' - '+k.righe_composizione+' righe, '+k.pezzi_presenti+' pezzi';sl.appendChild(o)});if(prec&&kits.some(function(k){return k.id_kit===prec}))sl.value=prec})};
+function tabella(el,intest,righe){var t=document.createElement('table'),h=t.insertRow();intest.forEach(function(x){var c=document.createElement('th');c.textContent=x;h.appendChild(c)});righe.forEach(function(r){var tr=t.insertRow();r.forEach(function(x){tr.insertCell().textContent=x})});el.appendChild(t)}
+io('bKDet').onclick=function(){if(!kitSel())return;api('kitDettaglio',{id_kit:kitSel()}).then(function(j){var el=io('kDet');el.textContent='';io('kMod').classList.add('hide');if(!j.ok){msg(el,j.msg||j.error,false);return}
+  if(!j.composizione_definita)msg(el,'Composizione non ancora definita. Contenuto presente:',true);
+  else tabella(el,['Codice','Descrizione','Previsti','Presenti','Differenza'],j.composizione.map(function(r){return [r.codice,r.descrizione,r.prevista,r.presente,r.differenza]}));
+  if(j.presenti_non_previsti.length){var p=document.createElement('div');p.textContent=j.composizione_definita?'Presenti ma non previsti:':'';el.appendChild(p);tabella(el,['Codice','Descrizione','Presenti'],j.presenti_non_previsti.map(function(r){return [r.codice,r.descrizione,r.presente]}))}})};
+io('bKProp').onclick=function(){if(!kitSel())return;api('kitProponiComposizione',{id_kit:kitSel()}).then(function(j){var el=io('kDet');if(!j.ok){msg(el,j.msg||j.error,false);return}
+  kRighe=j.righe;disegnaK();msg(el,j.nota,true);io('kMod').classList.remove('hide')})};
+function disegnaK(){var el=io('kRighe');el.textContent='';kRighe.forEach(function(r,i){var d=document.createElement('div');d.className='row';var a=document.createElement('div');a.textContent=r.codice+(r.descrizione?' - '+r.descrizione:'');var q=document.createElement('input');q.type='number';q.min='1';q.step='1';q.value=r.quantita_prevista;q.oninput=function(){r.quantita_prevista=Number(q.value)};var x=document.createElement('button');x.className='warn';x.textContent='Togli';x.onclick=function(){kRighe.splice(i,1);disegnaK()};d.appendChild(a);d.appendChild(q);d.appendChild(x);el.appendChild(d)})}
+io('bKSalva').onclick=function(){if(!kitSel())return;if(!confirm('Salvare questa composizione per il kit selezionato? Sostituisce quella attuale.'))return;
+  api('kitComposizioneImposta',{id_kit:kitSel(),righe:kRighe.map(function(r){return {codice:r.codice,quantita_prevista:r.quantita_prevista}})}).then(function(j){alert(j.ok?'Composizione salvata ('+j.righe+' righe).':(j.msg||j.error));if(j.ok){io('kMod').classList.add('hide');io('bKit').click()}})};
+
+function nuovoId(){var a=new Uint8Array(12);crypto.getRandomValues(a);return 'rq'+Array.prototype.map.call(a,function(x){return ('0'+x.toString(16)).slice(-2)}).join('')}
+io('bMag').onclick=function(){api('magazziniElenco').then(function(j){if(!j.ok){alert(j.msg||j.error);return}var sl=io('tDest');sl.textContent='';j.magazzini.forEach(function(m){var o=document.createElement('option');o.value=m.id_magazzino;o.textContent=m.nome+' ('+m.tipo+(m.attivo?'':', non attivo')+')';sl.appendChild(o)});copiaMag()})};
+io('bTrasf').onclick=function(){
+  var k=kits.filter(function(x){return x.id_kit===kitSel()})[0],dest=io('tDest');
+  if(!k||!dest.value){alert('Scegli un kit (sezione 6) e un magazzino di destinazione');return}
+  if(!confirm('Spostare il kit "'+k.nome+'" in "'+dest.options[dest.selectedIndex].textContent+'"?'))return;
+  var el=io('tEsito');
+  api('kitTrasferisci',{id_kit:k.id_kit,id_magazzino_dest:dest.value,nota:io('tNota').value,id_richiesta:nuovoId()}).then(function(j){
+    if(j.ok){msg(el,j.gia_eseguita?'Richiesta gia\' eseguita: nessun secondo spostamento.':'Kit spostato: '+j.codici+' codici, '+j.pezzi+' pezzi.',true);io('bKit').click()}
+    else msg(el,j.msg||j.error,false)})};
+io('bStor').onclick=function(){if(!kitSel())return;api('kitStorico',{id_kit:kitSel()}).then(function(j){var el=io('tEsito');el.textContent='';if(!j.ok){msg(el,j.msg||j.error,false);return}
+  tabella(el,['Data','Tipo','Codice','Q.ta','Da','A','Utente'],j.movimenti.slice(0,40).map(function(m){return [m.data_ora,m.tipo,m.codice,m.quantita,m.da,m.a,m.utente]}))})};
+
+function copiaMag(){var o=io('aOrig'),d=io('tDest');o.textContent='';Array.prototype.forEach.call(d.options,function(x){var n=document.createElement('option');n.value=x.value;n.textContent=x.textContent;o.appendChild(n)})}
+function qta(){var q=Number(io('aQ').value);return q}
+function esito(j,okm){msg(io('aEsito'),j.ok?(j.gia_eseguita?'Richiesta gia\' eseguita: nessun secondo movimento.':okm):(j.msg||j.error),!!j.ok)}
+io('bCS').onclick=function(){if(!io('aOrig').value){alert('Carica prima i magazzini (sezione 7)');return}api('caricoSciolto',{id_magazzino:io('aOrig').value,codice:io('aCod').value,quantita:qta(),id_richiesta:nuovoId()}).then(function(j){esito(j,'Caricati. Ora presenti in quel magazzino: '+j.saldo)})};
+io('bAsg').onclick=function(){if(!io('aOrig').value||!io('tDest').value){alert('Scegli partenza e destinazione');return}if(!confirm('Assegnare i pezzi?'))return;api('assegna',{id_magazzino_origine:io('aOrig').value,id_magazzino_dest:io('tDest').value,codice:io('aCod').value,quantita:qta(),id_richiesta:nuovoId()}).then(function(j){esito(j,'Assegnazione creata: '+j.id_assegnazione)})};
+io('bAsgK').onclick=function(){if(!kitSel()||!io('tDest').value){alert('Scegli un kit (sez. 6) e la destinazione (sez. 7)');return}if(!confirm('Prelevare dal kit e assegnare?'))return;api('assegna',{id_kit:kitSel(),id_magazzino_dest:io('tDest').value,codice:io('aCod').value,quantita:qta(),id_richiesta:nuovoId()}).then(function(j){esito(j,'Assegnazione creata: '+j.id_assegnazione);io('bKit').click()})};
+io('bSc').onclick=function(){api('giacenzeSciolte').then(function(j){var el=io('aTab');el.textContent='';if(!j.ok){msg(io('aEsito'),j.msg||j.error,false);return}tabella(el,['Magazzino','Codice','Descrizione','Q.ta'],j.sciolti.map(function(x){return [x.magazzino,x.codice,x.descrizione,x.quantita]}))})};
+io('bAsgL').onclick=function(){api('assegnazioniElenco').then(function(j){var el=io('aTab');el.textContent='';if(!j.ok){msg(io('aEsito'),j.msg||j.error,false);return}
+  var t=document.createElement('table'),h=t.insertRow();['ID','Tipo','Codice','Da','Verso','Residuo',''].forEach(function(x){var c=document.createElement('th');c.textContent=x;h.appendChild(c)});
+  j.assegnazioni.forEach(function(a){var tr=t.insertRow();[a.id_assegnazione,a.tipo+(a.id_kit?' ('+a.id_kit+')':''),a.codice,a.da,a.verso,a.residuo+' di '+a.quantita].forEach(function(x){tr.insertCell().textContent=x});
+    var c=tr.insertCell(),q=document.createElement('input');q.type='number';q.min='1';q.max=a.residuo;q.value=a.residuo;q.style.width='70px';var b=document.createElement('button');b.textContent='Restituisci';
+    b.onclick=function(){if(!confirm('Restituire '+q.value+' pezzi?'))return;api('restituisci',{id_assegnazione:a.id_assegnazione,quantita:Number(q.value),id_richiesta:nuovoId()}).then(function(r){esito(r,'Restituiti. Residuo: '+r.residuo+' ('+r.stato+')');io('bAsgL').click();io('bKit').click()})};c.appendChild(q);c.appendChild(b)});
+  if(!j.assegnazioni.length)msg(io('aEsito'),'Nessuna assegnazione aperta.',true);el.appendChild(t)})};
+})();
+</script>
+</body>
+</html>
