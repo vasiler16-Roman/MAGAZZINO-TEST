@@ -108,6 +108,26 @@
     <div id="aTab"></div>
   </section>
   <section>
+    <h2>9. Dashboard e statistiche (fase 5, solo Moderatore e Admin)</h2>
+    <button id="bDash" class="sec">Aggiorna dashboard</button>
+    <button id="bStat" class="sec">Mostra statistiche</button>
+    <div id="dEsito"></div>
+    <div id="dTot"></div>
+    <div id="dTab"></div>
+  </section>
+  <section>
+    <h2>10. Storico ed esportazione (fase 5)</h2>
+    <div class="row"><div><label>Dal (AAAA-MM-GG)</label><input id="fDa" placeholder="2026-01-01"></div><div><label>Al (AAAA-MM-GG)</label><input id="fA" placeholder="2026-12-31"></div></div>
+    <div class="row"><div><label>Magazzino</label><select id="fMag"><option value="">(tutti)</option></select></div><div><label>Tipo di movimento</label><select id="fTipo"><option value="">(tutti)</option><option>CARICO</option><option>SCARICO_NON_CLASSIFICATO</option><option>TRASFERIMENTO</option><option>ASSEGNAZIONE</option><option>RESTITUZIONE</option></select></div></div>
+    <div class="row"><div><label>Codice (esatto)</label><input id="fCod"></div><div><label>Utente</label><input id="fUt"></div></div>
+    <label><input type="checkbox" id="fKit"> solo il kit scelto nella sezione 6</label>
+    <button id="bStoria" class="sec">Mostra storico</button>
+    <button id="bPrec" class="sec">&larr; Precedenti</button><button id="bSucc" class="sec">Successivi &rarr;</button>
+    <div id="sInfo"></div><div id="sTab"></div>
+    <h2 style="margin-top:16px">Esporta (file CSV, si apre con Excel)</h2>
+    <button id="bExG">Giacenze</button><button id="bExM">Movimenti (con i filtri sopra)</button><button id="bExK">Kit</button><button id="bExA">Assegnazioni</button>
+  </section>
+  <section>
     <h2>5. Registro accessi (solo Moderatore)</h2>
     <button id="bLog" class="sec">Mostra ultimi 50 eventi</button>
     <div id="log"></div>
@@ -229,6 +249,33 @@ io('bAsgL').onclick=function(){api('assegnazioniElenco').then(function(j){var el
     var c=tr.insertCell(),q=document.createElement('input');q.type='number';q.min='1';q.max=a.residuo;q.value=a.residuo;q.style.width='70px';var b=document.createElement('button');b.textContent='Restituisci';
     b.onclick=function(){if(!confirm('Restituire '+q.value+' pezzi?'))return;api('restituisci',{id_assegnazione:a.id_assegnazione,quantita:Number(q.value),id_richiesta:nuovoId()}).then(function(r){esito(r,'Restituiti. Residuo: '+r.residuo+' ('+r.stato+')');io('bAsgL').click();io('bKit').click()})};c.appendChild(q);c.appendChild(b)});
   if(!j.assegnazioni.length)msg(io('aEsito'),'Nessuna assegnazione aperta.',true);el.appendChild(t)})};
+
+var sOff=0,SPAG=50;
+(function(){var o=io('tDest'),f=io('fMag');var _c=copiaMag;copiaMag=function(){_c();f.textContent='';var v=document.createElement('option');v.value='';v.textContent='(tutti)';f.appendChild(v);Array.prototype.forEach.call(o.options,function(x){var n=document.createElement('option');n.value=x.value;n.textContent=x.textContent;f.appendChild(n)})}})();
+function cards(el,coppie){el.textContent='';coppie.forEach(function(c){var d=document.createElement('div');d.style.cssText='display:inline-block;margin:4px 8px 4px 0;padding:8px 12px;border:1px solid #ccd;border-radius:6px;min-width:110px';var a=document.createElement('div');a.style.cssText='font-size:20px;font-weight:bold';a.textContent=c[1];var b=document.createElement('div');b.style.fontSize='12px';b.textContent=c[0];d.appendChild(a);d.appendChild(b);el.appendChild(d)})}
+function titolo(el,t){var h=document.createElement('h3');h.style.cssText='margin:12px 0 4px;font-size:14px';h.textContent=t;el.appendChild(h)}
+io('bDash').onclick=function(){api('dashboard').then(function(j){var el=io('dTab');el.textContent='';io('dEsito').textContent='';if(!j.ok){msg(io('dEsito'),j.msg||j.error,false);return}
+  cards(io('dTot'),[['Pezzi totali',j.totali.pezzi],['Kit attivi',j.totali.kit_attivi],['Kit incompleti',j.totali.kit_incompleti],['Kit senza composizione',j.totali.kit_senza_composizione],['Assegnazioni aperte',j.assegnazioni_aperte.numero],['Pezzi fuori sede',j.assegnazioni_aperte.pezzi_residui],['Scarichi non classificati',j.scarichi_non_classificati.numero]]);
+  titolo(el,'Per magazzino');tabella(el,['Magazzino','Tipo','Kit attivi','Pezzi nei kit','Pezzi sciolti','Pezzi di kit in prestito'],j.magazzini.map(function(m){return [m.nome,m.tipo,m.kit_attivi,m.pezzi_in_kit,m.pezzi_sciolti,m.pezzi_di_kit_in_prestito]}));
+  if(j.kit_incompleti.length){titolo(el,'Kit incompleti rispetto alla composizione');tabella(el,['Kit','Magazzino','Mancano'],j.kit_incompleti.map(function(k){return [k.nome,k.magazzino,k.mancano.map(function(x){return x.mancanti+' x '+x.codice}).join(', ')]}))}
+  if(j.sotto_scorta.length){titolo(el,'Sotto la scorta minima');tabella(el,['Codice','Descrizione','Presenti','Scorta minima'],j.sotto_scorta.map(function(x){return [x.codice,x.descrizione,x.presenti,x.scorta_minima]}))}
+  titolo(el,'Ultimi movimenti');tabella(el,['Data','Tipo','Codice','Q.ta','Kit','Utente'],j.ultimi_movimenti.map(function(m){return [m.data_ora,m.tipo,m.codice,m.quantita,m.kit,m.utente]}))})};
+io('bStat').onclick=function(){api('statistiche').then(function(j){var el=io('dTab');el.textContent='';io('dTot').textContent='';io('dEsito').textContent='';if(!j.ok){msg(io('dEsito'),j.msg||j.error,false);return}
+  msg(io('dEsito'),j.nota,true);
+  titolo(el,'Pezzi per tipo di movimento');tabella(el,['Tipo','Pezzi'],j.per_tipo.map(function(x){return [x.tipo,x.pezzi]}));
+  titolo(el,'Per mese');tabella(el,['Mese','Dettaglio'],j.per_mese.map(function(x){return [x.mese,Object.keys(x.per_tipo).map(function(k){return k+': '+x.per_tipo[k]}).join(' | ')]}));
+  titolo(el,'Per utente');tabella(el,['Utente','Movimenti','Pezzi'],j.per_utente.map(function(x){return [x.utente,x.movimenti,x.pezzi]}));
+  titolo(el,'Codici piu\' movimentati');tabella(el,['Codice','Descrizione','Pezzi','Movimenti'],j.codici_piu_movimentati.map(function(x){return [x.codice,x.descrizione,x.pezzi,x.movimenti]}))})};
+function filtri(){var f={};if(io('fDa').value)f.da=io('fDa').value.trim();if(io('fA').value)f.a=io('fA').value.trim();if(io('fMag').value)f.id_magazzino=io('fMag').value;if(io('fTipo').value)f.tipo=io('fTipo').value;if(io('fCod').value)f.codice=io('fCod').value;if(io('fUt').value)f.utente=io('fUt').value.trim();if(io('fKit').checked&&kitSel())f.id_kit=kitSel();return f}
+function storia(){api('storico',Object.assign({limite:SPAG,offset:sOff},filtri())).then(function(j){var el=io('sTab');el.textContent='';io('sInfo').textContent='';if(!j.ok){msg(io('sInfo'),j.msg||j.error,false);return}
+  msg(io('sInfo'),j.totale+' movimenti. Mostrati da '+(j.totale?j.offset+1:0)+' a '+(j.offset+j.movimenti.length)+'.',true);
+  tabella(el,['Data','Tipo','Codice','Q.ta','Da','A','Kit','Utente'],j.movimenti.map(function(m){return [m.data_ora,m.tipo,m.codice,m.quantita,m.da,m.a,m.kit,m.utente]}))})}
+io('bStoria').onclick=function(){sOff=0;storia()};
+io('bSucc').onclick=function(){sOff+=SPAG;storia()};
+io('bPrec').onclick=function(){sOff=Math.max(0,sOff-SPAG);storia()};
+function scarica(oggetto,extra){api('esporta',Object.assign({oggetto:oggetto},extra||{})).then(function(j){if(!j.ok){alert(j.msg||j.error);return}
+  var blob=new Blob(['\uFEFF'+j.csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=j.nome_file;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000)})}
+io('bExG').onclick=function(){scarica('giacenze')};io('bExK').onclick=function(){scarica('kit')};io('bExA').onclick=function(){scarica('assegnazioni')};io('bExM').onclick=function(){scarica('movimenti',filtri())};
 })();
 </script>
 </body>
