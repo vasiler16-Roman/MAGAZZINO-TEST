@@ -177,7 +177,7 @@ function schermataAccesso(m){
 function esci(m){var t=token;token=null;utente=null;perm={};cache={};if(t)fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({v:5,op:'logout',token:t})}).catch(function(){});schermataAccesso(m)}
 
 /* ---------- struttura ---------- */
-var VOCI=[['dashboard','Dashboard',function(){return perm.dashboard}],['kit','Kit',function(){return perm.consulta}],['sciolti','Pezzi sciolti',function(){return perm.consulta}],['assegnazioni','Assegnazioni',function(){return perm.consulta}],['clienti','Presso i clienti',function(){return perm.consulta}],['storico','Storico',function(){return perm.storico}],['statistiche','Statistiche',function(){return perm.dashboard}],
+var VOCI=[['dashboard','Dashboard',function(){return perm.dashboard}],['kit','Kit',function(){return perm.consulta}],['sciolti','Pezzi sciolti',function(){return perm.consulta}],['assegnazioni','Assegnazioni',function(){return perm.consulta}],['clienti','Presso i clienti',function(){return perm.consulta}],['rapporto','Scarico da rapporto',function(){return perm.scarico}],['storico','Storico',function(){return perm.storico}],['statistiche','Statistiche',function(){return perm.dashboard}],
  ['|'],['utenti','Utenti',function(){return perm.gestisci_guest||perm.gestisci_utenti}],['registro','Registro accessi',function(){return perm.gestisci_utenti}],['account','Il mio account',function(){return true}]];
 function disegna(){
  if(utente.must_change){vista='account'}
@@ -187,7 +187,7 @@ function disegna(){
  var rail=el('aside',{class:'rail'},el('div',{class:'marchio'},el('img',{src:'logo.svg',alt:'',onerror:function(){this.remove()}}),el('b',null,'Magazzino Spektra')),nav,
   el('div',{class:'chi'},el('b',null,utente.nome||utente.username),utente.ruolo,el('div',null,el('button',{onclick:function(){esci('')}},'Esci'))));
  var main=el('main');document.getElementById('radice').replaceChildren(el('div',{class:'app'},rail,main));
- var V={dashboard:vDashboard,kit:vKit,sciolti:vSciolti,assegnazioni:vAssegnazioni,clienti:vClienti,storico:vStorico,statistiche:vStatistiche,utenti:vUtenti,registro:vRegistro,account:vAccount};
+ var V={dashboard:vDashboard,kit:vKit,sciolti:vSciolti,assegnazioni:vAssegnazioni,clienti:vClienti,rapporto:vRapporto,storico:vStorico,statistiche:vStatistiche,utenti:vUtenti,registro:vRegistro,account:vAccount};
  main.append(el('div',{class:'vuoto'},'Caricamento...'));V[vista](main)}
 function testata(main,titolo,dx){main.replaceChildren(el('header',null,el('h1',null,titolo),dx||null))}
 
@@ -386,6 +386,35 @@ function dialogoProroga(a,ricarica){var gg=el('input',{type:'number',min:'1',max
  dialogo('Proroga della visione',el('div',null,el('p',null,el('b',null,a.codice),' presso ',el('b',null,a.cliente),', scadenza attuale ',a.data_scadenza,'.'),campo('Nuovi giorni da oggi',gg),campo('Motivo',mo),err),
   [{testo:'Annulla',classe:'sec',valore:false},{testo:'Proroga',fai:function(chiudi,x){if(!(/^[0-9]+$/.test(gg.value)&&Number(gg.value)>=1&&Number(gg.value)<=365)){err.replaceChildren(el('div',{class:'msg'},'I giorni devono essere un numero intero da 1 a 365.'));return}if(!mo.value.trim()){err.replaceChildren(el('div',{class:'msg'},'Indica il motivo della proroga.'));return}
    occupato(x,function(){return api('prorogaVisione',{id_assegnazione:a.id_assegnazione,giorni:Number(gg.value),motivo:mo.value,id_richiesta:idr})}).then(function(r){if(!r.ok){err.replaceChildren(el('div',{class:'msg'},r.msg||r.error));return}chiudi(true);avviso(r.gia_eseguita?'Richiesta gia\' eseguita.':'Nuova scadenza: '+r.data_scadenza);ricarica()})}}])}
+
+/* ---------- scarico da rapporto ---------- */
+function vRapporto(main){Promise.all([magazzini(),api('clientiElenco')]).then(function(rs){var mags=magUsabili(rs[0]),cl=rs[1];testata(main,'Scarico da rapporto');
+ var meccanico=mags.filter(function(m){return m.tipo==='officina_mobile'});
+ var nr=el('input',{maxlength:60,placeholder:'Es. 6421',autocomplete:'off'}),dt=el('input',{type:'date',max:oggiIso(),value:oggiIso()}),cli=el('input',{list:'dlRap',maxlength:120,autocomplete:'off',placeholder:'Nome del cliente'}),dl=el('datalist',{id:'dlRap'}),
+  tec=el('input',{maxlength:60,placeholder:'Es. Bondesan'}),cz=sel([['assistenza','Uso in assistenza'],['vendita','Vendita']]),
+  luogo=sel(mags.map(function(m){return[m.id_magazzino,m.nome+(m.tipo==='officina_mobile'?' (furgone)':'')]}),(meccanico[0]||mags[0]||{}).id_magazzino),nota=el('input',{maxlength:150}),err=el('div',{role:'alert'}),righe=el('div'),disp=[],idr=nuovoId();
+ if(cl.ok)cl.clienti.forEach(function(n){dl.append(el('option',{value:n}))});
+ function riga(){var s=sel([['','Scegli il pezzo...']].concat(disp.map(function(d,i){return[String(i),d.codice+(d.descrizione?' - '+d.descrizione:'')+' | '+(d.id_kit?'kit '+d.kit:'sciolto')+' ('+d.disponibile+')']}))),q=el('input',{type:'number',min:'1',max:'9999',value:'1',style:'width:5em'}),rm=el('button',{class:'sec',type:'button'},'Togli'),r=el('div',{class:'azioni',style:'margin:.3rem 0;align-items:center'},s,q,rm);
+  s.onchange=function(){var d=disp[Number(s.value)];if(d){q.max=String(d.disponibile);if(Number(q.value)>d.disponibile)q.value=String(d.disponibile)}};rm.onclick=function(){r.remove()};r.dati=function(){var d=disp[Number(s.value)];return s.value===''?null:{codice:d.codice,quantita:Number(q.value),id_kit:d.id_kit,qmax:d.disponibile,desc:d.codice+(d.id_kit?' (kit '+d.kit+')':'')}};return r}
+ function caricaDisp(){righe.replaceChildren(el('p',{class:'tenue'},'Carico i pezzi disponibili...'));api('rapportoDisponibile',{id_magazzino:luogo.value}).then(function(j){if(!j.ok){righe.replaceChildren(el('div',{class:'msg'},j.msg||j.error));return}disp=j.righe;righe.replaceChildren();if(!disp.length){righe.append(el('p',{class:'msg'},'In '+j.magazzino+' non ci sono pezzi disponibili: scegli un altro luogo di prelievo.'));return}righe.append(riga())})}
+ luogo.onchange=caricaDisp;
+ var piu=el('button',{class:'sec',type:'button',onclick:function(){if(disp.length)righe.append(riga())}},'Aggiungi un altro pezzo');
+ function dati(){var rr=[].slice.call(righe.children).filter(function(x){return x.dati}).map(function(x){return x.dati()}).filter(Boolean);return rr}
+ function avanti(){err.replaceChildren();var rr=dati(),n=nr.value.trim();
+  if(!n){err.append(el('div',{class:'msg'},'Scrivi il numero del rapporto.'));return}if(!cli.value.trim()){err.append(el('div',{class:'msg'},'Indica il cliente.'));return}
+  if(!dt.value||dt.value>oggiIso()){err.append(el('div',{class:'msg'},'La data dell\'intervento non puo\' essere vuota ne\' nel futuro.'));return}
+  if(!rr.length){err.append(el('div',{class:'msg'},'Aggiungi almeno un pezzo.'));return}
+  var vistiK={};for(var i=0;i<rr.length;i++){var k=rr[i].codice+'|'+rr[i].id_kit;if(vistiK[k]){err.append(el('div',{class:'msg'},'Il pezzo '+rr[i].codice+' e\' ripetuto: unisci le quantita\'.'));return}vistiK[k]=1;if(!qtaOk(String(rr[i].quantita))||rr[i].quantita>rr[i].qmax){err.append(el('div',{class:'msg'},'Quantita\' non valida per '+rr[i].codice+' (disponibili '+rr[i].qmax+').'));return}}
+  api('rapportoVerifica',{n_rapporto:n,data_evento:dt.value,cliente:cli.value}).then(function(v){if(!v.ok){err.append(el('div',{class:'msg'},v.msg||v.error));return}
+   if(v.gia_scaricato){err.append(el('div',{class:'msg'},'Il rapporto '+n+' risulta gia\' scaricato il '+v.scarico.data+' per '+v.scarico.cliente+' ('+v.scarico.righe.map(function(r){return r.quantita+' x '+r.codice}).join(', ')+'). Non puoi scaricarlo due volte.'));return}
+   var avv=v.presso_cliente.length?el('p',{class:'msg'},'Attenzione: presso questo cliente risultano ancora pezzi '+v.presso_cliente.map(function(p){return p.codice+' ('+(p.modalita==='VISIONE'?'in visione':'in conto vendita')+')'}).join(', ')+'. Se il pezzo del rapporto e\' uno di questi, non scaricarlo da qui: registra "Venduto" in Presso i clienti.'):'';
+   dialogo('Conferma lo scarico',el('div',null,el('p',null,'Rapporto ',el('b',null,n),' del ',dt.value,', cliente ',el('b',null,cli.value.trim()),(tec.value.trim()?', tecnico '+tec.value.trim():''),'.'),el('p',null,'Causale: ',el('b',null,cz.value==='vendita'?'Vendita':'Uso in assistenza'),'. Prelievo da: ',el('b',null,luogo.options[luogo.selectedIndex].text),'.'),
+    tab(['Pezzo','Q.ta'],rr.map(function(r){return[r.desc,r.quantita]}),{num:[1]}),avv,el('p',{class:'tenue'},'I pezzi escono dal magazzino. Controlla che i dati coincidano con il rapporto.'),el('div',{role:'alert',id:'errRap'})),
+    [{testo:'Torna indietro',classe:'sec',valore:false},{testo:'Conferma scarico',fai:function(chiudi,x){occupato(x,function(){return api('scaricoDaRapporto',{n_rapporto:n,data_evento:dt.value,cliente:cli.value,tecnico:tec.value,causale:cz.value,id_magazzino:luogo.value,nota:nota.value,righe:rr.map(function(r){return{codice:r.codice,quantita:r.quantita,id_kit:r.id_kit}}),id_richiesta:idr})}).then(function(r){if(!r.ok){document.getElementById('errRap').replaceChildren(el('div',{class:'msg'},r.msg||r.error));return}chiudi(true);avviso(r.gia_eseguita?'Richiesta gia\' eseguita.':'Rapporto '+n+' scaricato: '+r.pezzi+(r.pezzi===1?' pezzo.':' pezzi.'));vRapporto(main)})}}])})}
+ main.append(el('p',{class:'tenue',style:'margin-top:0'},'Compila i dati del rapporto di intervento. Il sistema controlla che il numero non sia gia\' stato scaricato e, prima di scrivere, ti mostra un riepilogo da confermare. Il pezzo si sceglie fra quelli disponibili nel luogo di prelievo, cosi\' il codice e\' sempre quello esatto in archivio.'),
+  el('div',{class:'filtri'},campo('N. rapporto',nr),campo('Data intervento',dt),campo('Cliente',cli),dl,campo('Tecnico (facoltativo)',tec)),el('div',{class:'filtri'},campo('Causale',cz),campo('Prelevare da',luogo),campo('Nota (facoltativa)',nota)),
+  el('h2',null,'Materiale'),el('p',{class:'tenue',style:'margin-top:0'},'La colonna "Magazzino" scritta sul rapporto e\' solo indicativa: qui scegli tu da dove escono i pezzi (di solito il furgone del tecnico).'),righe,piu,err,el('div',{class:'azioni'},el('button',{onclick:avanti},'Controlla e scarica')));
+ caricaDisp()})}
 
 /* ---------- storico ---------- */
 var fS={da:'',a:'',id_magazzino:'',tipo:'',codice:'',utente:''},offS=0,PAG=50;
