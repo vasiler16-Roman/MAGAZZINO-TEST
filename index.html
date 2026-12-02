@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
@@ -182,7 +184,7 @@ function schermataAccesso(m){
 function esci(m){var t=token;token=null;utente=null;perm={};cache={};if(t)fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({v:5,op:'logout',token:t})}).catch(function(){});schermataAccesso(m)}
 
 /* ---------- struttura ---------- */
-var VOCI=[['dashboard','Dashboard',function(){return perm.dashboard}],['kit','Kit',function(){return perm.consulta}],['sciolti','Pezzi sciolti',function(){return perm.consulta}],['assegnazioni','Assegnazioni',function(){return perm.consulta}],['clienti','Presso i clienti',function(){return perm.consulta}],['rapporto','Scarico da rapporto',function(){return perm.scarico}],['storico','Storico',function(){return perm.storico}],['statistiche','Statistiche',function(){return perm.dashboard}],
+var VOCI=[['dashboard','Dashboard',function(){return perm.dashboard}],['kit','Kit',function(){return perm.consulta}],['sciolti','Pezzi sciolti',function(){return perm.consulta}],['assegnazioni','Assegnazioni',function(){return perm.consulta}],['clienti','Presso i clienti',function(){return perm.consulta}],['rapporto','Scarico da rapporto',function(){return perm.scarico}],['magazzini','Magazzini',function(){return perm.gestisci_magazzini}],['storico','Storico',function(){return perm.storico}],['statistiche','Statistiche',function(){return perm.dashboard}],
  ['|'],['utenti','Utenti',function(){return perm.gestisci_guest||perm.gestisci_utenti}],['registro','Registro accessi',function(){return perm.gestisci_utenti}],['account','Il mio account',function(){return true}]];
 function disegna(){
  if(utente.must_change){vista='account'}
@@ -192,7 +194,7 @@ function disegna(){
  var rail=el('aside',{class:'rail'},el('div',{class:'marchio'},el('img',{src:'logo.svg',alt:'',onerror:function(){this.remove()}}),el('b',null,'Magazzino Spektra')),nav,
   el('div',{class:'chi'},el('b',null,utente.nome||utente.username),utente.ruolo,el('div',null,el('button',{onclick:function(){esci('')}},'Esci'))));
  var main=el('main');document.getElementById('radice').replaceChildren(el('div',{class:'app'},rail,main));
- var V={dashboard:vDashboard,kit:vKit,sciolti:vSciolti,assegnazioni:vAssegnazioni,clienti:vClienti,rapporto:vRapporto,storico:vStorico,statistiche:vStatistiche,utenti:vUtenti,registro:vRegistro,account:vAccount};
+ var V={dashboard:vDashboard,kit:vKit,sciolti:vSciolti,assegnazioni:vAssegnazioni,clienti:vClienti,rapporto:vRapporto,magazzini:vMagazzini,storico:vStorico,statistiche:vStatistiche,utenti:vUtenti,registro:vRegistro,account:vAccount};
  main.append(el('div',{class:'vuoto'},'Caricamento...'));V[vista](main)}
 function testata(main,titolo,dx){main.replaceChildren(el('header',null,el('h1',null,titolo),dx||null))}
 
@@ -244,7 +246,7 @@ function dialogoPersonalizza(lay,cat,fatto){var voci=lay.layout.widgets.map(func
 var kitScelto=null,kitFiltro={q:'',mag:'',stato:'attivo'};
 function vKit(main){Promise.all([api('kitElenco'),magazzini()]).then(function(r){var j=r[0],mags=r[1];
  if(!j.ok){testata(main,'Kit');main.append(el('div',{class:'msg'},j.msg||j.error));return}
- testata(main,'Kit');var lista=el('div'),dett=el('div');
+ testata(main,'Kit',perm.gestisci_kit?el('button',{onclick:function(){dialogoNuovoKit(function(id){kitScelto=id;vKit(main)})}},'Nuovo kit'):null);var lista=el('div'),dett=el('div');
  var q=el('input',{placeholder:'Cerca per nome',value:kitFiltro.q,'aria-label':'Cerca per nome'}),sm=sel([['','Tutti i magazzini']].concat(mags.map(function(m){return[m.id_magazzino,m.nome]})),kitFiltro.mag),ss=sel([['attivo','Solo attivi'],['archiviato','Archiviati'],['','Tutti']],kitFiltro.stato);
  var filtra=function(){kitFiltro={q:q.value,mag:sm.value,stato:ss.value};var righe=j.kit.filter(function(k){return(!kitFiltro.q||k.nome.toLowerCase().indexOf(kitFiltro.q.toLowerCase())>=0)&&(!kitFiltro.mag||k.id_magazzino===kitFiltro.mag)&&(!kitFiltro.stato||k.stato===kitFiltro.stato)});
   var idx=righe.map(function(k){return k.id_kit}).indexOf(kitScelto);
@@ -276,6 +278,9 @@ function dettaglioKit(box,k,ricarica){box.replaceChildren(el('div',{class:'vuoto
   var inSede=(j.composizione_definita?j.composizione.filter(function(r){return r.presente>0}).map(function(r){return{codice:r.codice,max:r.presente}}):[]).concat(j.presenti_non_previsti.filter(function(r){return r.presente>0}).map(function(r){return{codice:r.codice,max:r.presente}}));
   if(perm.lascia_cliente&&j.kit.stato==='attivo'&&inSede.length)az.append(el('button',{class:'sec',onclick:function(){dialogoLascia({id_magazzino:j.kit.id_magazzino,nome:nomeMag,id_kit:j.kit.id_kit,pezzi:inSede},ricarica)}},'Lascia presso un cliente'));
   if(perm.vendita_assistenza&&j.kit.stato==='attivo'&&inSede.length)az.append(el('button',{class:'sec',onclick:function(){dialogoUscita({id_magazzino:j.kit.id_magazzino,nome:nomeMag,id_kit:j.kit.id_kit,pezzi:inSede},ricarica)}},'Vendi / usa in assistenza'));
+  if(perm.carico&&j.kit.stato==='attivo')az.append(el('button',{onclick:function(){dialogoKitMovimento(j,'CARICO',ricarica)}},'Carica pezzi nel kit'));
+  if(perm.scarico&&j.kit.stato==='attivo')az.append(el('button',{class:'sec',onclick:function(){dialogoKitMovimento(j,'SCARICO',ricarica)}},'Scarica pezzi dal kit'));
+  if((perm.carico||perm.scarico)&&j.kit.stato==='attivo')az.append(el('button',{class:'sec',onclick:function(){annullaUltimo(ricarica)}},'Annulla il mio ultimo carico/scarico'));
   if(perm.storico)az.append(el('button',{class:'sec',onclick:function(){storicoKit(j.kit)}},'Storico del kit'));
   corpo.append(az);
   box.replaceChildren(el('div',{class:'distinta'},el('div',{class:'testa'},el('h2',null,j.kit.nome),el('div',null,tagS(nomeMag),' ',j.kit.stato==='attivo'?'':tagS('archiviato','att'),' ',def?tagS('composizione definita','ok'):tagS('composizione da definire','att'),' ',tagS(STATO_DIST[j.stato_distribuzione]||'','fuori'))),corpo))})}
@@ -445,7 +450,7 @@ function vRapporto(main){Promise.all([magazzini(),api('clientiElenco')]).then(fu
 /* ---------- storico ---------- */
 var fS={da:'',a:'',id_magazzino:'',tipo:'',codice:'',utente:''},offS=0,PAG=50;
 function vStorico(main){magazzini().then(function(mags){testata(main,'Storico');
- var c={da:el('input',{type:'date',value:fS.da}),a:el('input',{type:'date',value:fS.a}),mag:sel([['','Tutti']].concat(mags.map(function(m){return[m.id_magazzino,m.nome]})),fS.id_magazzino),tipo:sel([['','Tutti'],['CARICO','Carico'],['SCARICO_NON_CLASSIFICATO','Scarico non classificato'],['TRASFERIMENTO','Trasferimento'],['ASSEGNAZIONE','Assegnazione'],['RESTITUZIONE','Restituzione'],['VENDITA','Vendita'],['USCITA_ASSISTENZA','Uso in assistenza']],fS.tipo),cod:el('input',{value:fS.codice,placeholder:'Codice esatto'}),ut:el('input',{value:fS.utente})};
+ var c={da:el('input',{type:'date',value:fS.da}),a:el('input',{type:'date',value:fS.a}),mag:sel([['','Tutti']].concat(mags.map(function(m){return[m.id_magazzino,m.nome]})),fS.id_magazzino),tipo:sel([['','Tutti'],['CARICO','Carico'],['SCARICO','Scarico'],['ANNULLO','Annullo'],['SCARICO_RAPPORTO','Scarico da rapporto'],['SCARICO_NON_CLASSIFICATO','Scarico non classificato'],['TRASFERIMENTO','Trasferimento'],['ASSEGNAZIONE','Assegnazione'],['RESTITUZIONE','Restituzione'],['VENDITA','Vendita'],['USCITA_ASSISTENZA','Uso in assistenza']],fS.tipo),cod:el('input',{value:fS.codice,placeholder:'Codice esatto'}),ut:el('input',{value:fS.utente})};
  var info=el('div'),ris=el('div');
  var filtri=function(){var f={};if(c.da.value)f.da=c.da.value;if(c.a.value)f.a=c.a.value;if(c.mag.value)f.id_magazzino=c.mag.value;if(c.tipo.value)f.tipo=c.tipo.value;if(c.cod.value)f.codice=c.cod.value;if(c.ut.value)f.utente=c.ut.value.trim();return f};
  var salva=function(){fS={da:c.da.value,a:c.a.value,id_magazzino:c.mag.value,tipo:c.tipo.value,codice:c.cod.value,utente:c.ut.value}};
@@ -454,9 +459,88 @@ function vStorico(main){magazzini().then(function(mags){testata(main,'Storico');
   ris.replaceChildren(tab(['Data','Tipo','Codice','Q.ta','Da','A','Kit','Cliente / rif.','Utente'],j.movimenti.map(function(m){return[m.data_ora,m.tipo,cod(m.codice),m.quantita,m.da,m.a,m.kit,(m.cliente||'')+(m.riferimento?' ('+m.riferimento+')':''),m.utente]}),{num:[3],vuoto:'Nessun movimento con questi filtri.'}))})};
  main.append(el('div',{class:'barra'},campo('Dal',c.da),campo('Al',c.a),campo('Magazzino',c.mag),campo('Tipo',c.tipo),campo('Codice',c.cod),campo('Utente',c.ut),el('div',{style:'min-width:0'},el('button',{onclick:function(){offS=0;carica()}},'Cerca'))),
   perm.esporta?el('div',{class:'azioni',style:'margin:0 0 10px'},el('span',{class:'tenue',style:'align-self:center'},'Esporta in CSV:'),
-   [['movimenti','Movimenti (con i filtri)'],['giacenze','Giacenze'],['kit','Kit'],['assegnazioni','Assegnazioni']].map(function(x){return el('button',{class:'sec',onclick:function(){salva();esporta(x[0],x[0]==='movimenti'?filtri():{})}},x[1])})):null,info,ris);carica()})}
+   [['movimenti','Movimenti (con i filtri)'],['giacenze','Giacenze'],['kit','Kit'],['assegnazioni','Assegnazioni']].map(function(x){return el('button',{class:'sec',onclick:function(){salva();esporta(x[0],x[0]==='movimenti'?filtri():{})}},x[1])}),el('span',{class:'tenue',style:'align-self:center;margin-left:12px'},'Oppure:'),el('button',{onclick:function(ev){esportaExcel(ev.currentTarget,{})}},'Esporta in Excel')):null,info,ris);carica()})}
 function esporta(oggetto,extra){api('esporta',Object.assign({oggetto:oggetto},extra)).then(function(j){if(!j.ok)return errore(j);
  var b=new Blob(['﻿'+j.csv],{type:'text/csv;charset=utf-8'}),a=el('a',{href:URL.createObjectURL(b),download:j.nome_file});document.body.append(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);avviso('File '+j.nome_file+' pronto.')})}
+
+/* ---------- kit: creazione, carico e scarico, annullo ---------- */
+function dialogoNuovoKit(fatto){magazzini().then(function(m){var us=magUsabili(m),nome=el('input',{maxlength:60,placeholder:'es. KIT 22-01',autocomplete:'off'}),sm=sel(us.map(function(x){return[x.id_magazzino,x.nome]})),err=el('div',{role:'alert'});
+ dialogo('Nuovo kit',el('div',null,campo('Nome del kit',nome),campo('Magazzino',sm),err),[{testo:'Annulla',classe:'sec',valore:false},{testo:'Crea kit',fai:function(chiudi,x){
+  if(!nome.value.trim()){err.replaceChildren(el('div',{class:'msg'},'Scrivi il nome del kit.'));return}
+  occupato(x,function(){return api('kitCrea',{nome:nome.value,id_magazzino:sm.value,id_richiesta:nuovoId()})}).then(function(j){if(!j.ok){err.replaceChildren(el('div',{class:'msg'},j.msg||j.error));return}chiudi(true);avviso('Kit creato: '+j.nome);fatto(j.id_kit)})}}],function(d){nome.focus()})})}
+function dialogoKitMovimento(j,tipo,ricarica){articoli().then(function(art){
+ var carico=tipo==='CARICO',presenti=j.presenti_non_previsti.filter(function(r){return r.presente>0}).map(function(r){return{codice:r.codice,presente:r.presente,descrizione:r.descrizione}}).concat((j.composizione||[]).filter(function(r){return r.presente>0}).map(function(r){return{codice:r.codice,presente:r.presente,descrizione:r.descrizione}}));
+ var c=el('input',{list:'dlKM',placeholder:carico?'Scrivi o scegli un codice':'Scegli il codice da scaricare',autocomplete:'off'}),dl=el('datalist',{id:'dlKM'}),q=el('input',{type:'number',min:'1',max:'9999',value:'1'}),de=el('input',{maxlength:120,placeholder:'Solo per un codice nuovo'}),nota=el('input',{maxlength:200}),err=el('div',{role:'alert'}),ok=el('div',{role:'status',class:'tenue'}),cambiato=false;
+ (carico?art.map(function(a){return{codice:a.codice,descrizione:a.descrizione}}):presenti).forEach(function(a){dl.append(el('option',{value:a.codice},(a.descrizione||'')+(a.presente!==undefined?' ('+a.presente+' presenti)':'')))});
+ var boxDe=carico&&perm.crea_codici?campo('Descrizione (se il codice e\' nuovo)',de):null;
+ dialogo((carico?'Carica nel kit: ':'Scarica dal kit: ')+j.kit.nome,el('div',null,campo('Codice (esatto)',c),dl,campo('Quantita\'',q),boxDe,campo('Nota (facoltativa)',nota),err,ok),[{testo:'Chiudi',classe:'sec',fai:function(chiudi){chiudi(true);if(cambiato)ricarica()}},{testo:carico?'Carica':'Scarica',fai:function(chiudi,x){
+  err.replaceChildren();ok.replaceChildren();
+  if(!c.value){err.replaceChildren(el('div',{class:'msg'},'Scrivi o scegli un codice.'));return}if(!qtaOk(q.value)){err.replaceChildren(el('div',{class:'msg'},'La quantita\' deve essere un numero intero da 1 a 9999.'));return}
+  var nuovo=carico&&!art.some(function(a){return a.codice===c.value});
+  if(nuovo&&!perm.crea_codici){err.replaceChildren(el('div',{class:'msg'},'Questo codice non e\' nell\'archivio articoli.'));return}
+  occupato(x,function(){return api('kitMovimento',{id_kit:j.kit.id_kit,tipo:tipo,codice:c.value,quantita:Number(q.value),descrizione:nuovo?de.value:undefined,nota:nota.value,metodo:'manuale',id_richiesta:nuovoId()})}).then(function(r){
+   if(!r.ok){err.replaceChildren(el('div',{class:'msg'},r.msg||r.error));return}
+   cambiato=true;if(nuovo)cache.art=null;ok.textContent=(carico?'Caricati ':'Scaricati ')+q.value+' x '+c.value+(nuovo?' (codice nuovo creato)':'')+'. Nel kit ora: '+r.saldo+'.';c.value='';q.value='1';de.value='';c.focus()})}}],function(d){c.focus()})})}
+function annullaUltimo(ricarica){chiedi('Annulla l\'ultimo carico o scarico','Verra\' registrato un movimento contrario, collegato all\'originale. Nulla viene cancellato dallo storico.','Annulla l\'ultimo').then(function(s){if(!s)return;
+ api('annullaUltimo',{id_richiesta:nuovoId()}).then(function(j){if(!j.ok)return errore(j);avviso('Annullato: '+(j.tipo==='CARICO'?'carico':'scarico')+' di '+j.quantita+' x '+j.codice);ricarica()})})}
+
+/* ---------- magazzini ---------- */
+function vMagazzini(main){magazzini(true).then(function(m){testata(main,'Magazzini',el('button',{onclick:function(){dialogoNuovoMagazzino(function(){vMagazzini(main)})}},'Nuova officina mobile'));
+ var l=m.filter(function(x){return x.tipo!=='cliente'});
+ main.append(el('p',{class:'tenue',style:'margin-top:0'},'Una officina mobile vuota si puo\' archiviare: lo storico dei movimenti resta. I clienti si gestiscono dalla pagina Presso i clienti.'),
+  tab(['Magazzino','Tipo','Stato',''],l.map(function(x){var az=el('div',{class:'azioni',style:'margin:0'}),fisso=x.tipo==='interno'||x.tipo==='freddo';
+   if(!fisso)az.append(el('button',{class:'sec',onclick:function(){dialogoRinominaMag(x,function(){vMagazzini(main)})}},'Rinomina'));
+   if(!fisso&&x.attivo)az.append(el('button',{class:'sec',onclick:function(){chiedi('Archivia '+x.nome,'Il magazzino non comparira\' piu\' tra le destinazioni. Serve che sia vuoto, senza kit attivi e senza assegnazioni aperte.','Archivia').then(function(s){if(s)api('magazzinoModifica',{id_magazzino:x.id_magazzino,attivo:'NO'}).then(function(j){if(!j.ok)return errore(j);avviso('Magazzino archiviato.');vMagazzini(main)})})}},'Archivia'));
+   if(!fisso&&!x.attivo)az.append(el('button',{class:'sec',onclick:function(){api('magazzinoModifica',{id_magazzino:x.id_magazzino,attivo:'SI'}).then(function(j){if(!j.ok)return errore(j);avviso('Magazzino riattivato.');vMagazzini(main)})}},'Riattiva'));
+   return[x.nome,TIPO_MAG[x.tipo]||x.tipo,x.attivo?tagS('attivo','ok'):tagS('archiviato','att'),az]}),{vuoto:'Nessun magazzino.'}))})}
+function dialogoNuovoMagazzino(fatto){var n=el('input',{maxlength:60,placeholder:'es. Officina Rossi',autocomplete:'off'}),err=el('div',{role:'alert'});
+ dialogo('Nuova officina mobile',el('div',null,campo('Nome',n),err),[{testo:'Annulla',classe:'sec',valore:false},{testo:'Crea',fai:function(chiudi,x){if(!n.value.trim()){err.replaceChildren(el('div',{class:'msg'},'Scrivi il nome.'));return}
+  occupato(x,function(){return api('magazzinoCrea',{nome:n.value})}).then(function(j){if(!j.ok){err.replaceChildren(el('div',{class:'msg'},j.msg||j.error));return}chiudi(true);cache.mag=null;avviso('Creato: '+j.nome);fatto()})}}],function(){n.focus()})}
+function dialogoRinominaMag(x,fatto){var n=el('input',{maxlength:60,value:x.nome}),err=el('div',{role:'alert'});
+ dialogo('Rinomina '+x.nome,el('div',null,campo('Nuovo nome',n),err),[{testo:'Annulla',classe:'sec',valore:false},{testo:'Salva',fai:function(chiudi,b){occupato(b,function(){return api('magazzinoModifica',{id_magazzino:x.id_magazzino,nome:n.value})}).then(function(j){if(!j.ok){err.replaceChildren(el('div',{class:'msg'},j.msg||j.error));return}chiudi(true);cache.mag=null;avviso('Rinominato.');fatto()})}}],function(){n.focus();n.select()})}
+
+/* ---------- esportazione Excel (file .xlsx scritto qui, senza librerie esterne) ---------- */
+var CRCT=(function(){var t=[],c,n,k;for(n=0;n<256;n++){c=n;for(k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){var c=0xFFFFFFFF;for(var i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipStore(files){var enc=new TextEncoder(),parti=[],centr=[],off=0;
+ function u16(v){return[v&255,(v>>>8)&255]}function u32(v){return[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255]}
+ files.forEach(function(f){var nome=enc.encode(f.nome),d=enc.encode(f.dati),crc=crc32(d);
+  var lh=[].concat(u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(crc),u32(d.length),u32(d.length),u16(nome.length),u16(0));
+  parti.push(new Uint8Array(lh),nome,d);
+  centr.push([].concat(u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(crc),u32(d.length),u32(d.length),u16(nome.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(off)),Array.prototype.slice.call(nome));
+  off+=lh.length+nome.length+d.length});
+ var cd=[];centr.forEach(function(c){cd=cd.concat(c)});
+ var fine=[].concat(u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),u32(cd.length),u32(off),u16(0));
+ return new Blob(parti.concat([new Uint8Array(cd),new Uint8Array(fine)]),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+function csvRighe(s){var r=[],riga=[],c='',q=false,i;s=s.replace(/^﻿/,'');
+ for(i=0;i<s.length;i++){var ch=s[i];if(q){if(ch==='"'){if(s[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+  else if(ch==='"')q=true;else if(ch===';'){riga.push(c);c=''}else if(ch==='\r'){}else if(ch==='\n'){riga.push(c);r.push(riga);riga=[];c=''}else c+=ch}
+ if(c!==''||riga.length){riga.push(c);r.push(riga)}return r}
+function xmlEsc(s){return String(s).replace(/[&<>"\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,function(c){return c==='&'?'&amp;':c==='<'?'&lt;':c==='>'?'&gt;':c==='"'?'&quot;':''})}
+function colXls(i){var s='';i++;while(i>0){var m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
+function foglioXml(righe,numerici){var x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetData>';
+ righe.forEach(function(r,ri){x+='<row r="'+(ri+1)+'">';r.forEach(function(v,ci){var ref=colXls(ci)+(ri+1);
+  if(ri>0&&numerici.indexOf(ci)>=0&&/^-?[0-9]+$/.test(v))x+='<c r="'+ref+'"><v>'+v+'</v></c>';
+  else{if(/^'[=+\-@]/.test(v))v=v.slice(1);x+='<c r="'+ref+'" t="inlineStr"'+(ri===0?' s="1"':'')+'><is><t xml:space="preserve">'+xmlEsc(v)+'</t></is></c>'}});x+='</row>'});
+ return x+'</sheetData></worksheet>'}
+function creaXlsx(fogli){var n=fogli.length,ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
+ wb='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>',
+ rl='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',files=[];
+ fogli.forEach(function(f,i){var k=i+1;ct+='<Override PartName="/xl/worksheets/sheet'+k+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+  wb+='<sheet name="'+xmlEsc(f.nome)+'" sheetId="'+k+'" r:id="rId'+k+'"/>';rl+='<Relationship Id="rId'+k+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+k+'.xml"/>';
+  files.push({nome:'xl/worksheets/sheet'+k+'.xml',dati:foglioXml(f.righe,f.numerici||[])})});
+ rl+='<Relationship Id="rId'+(n+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+ files.unshift({nome:'[Content_Types].xml',dati:ct+'</Types>'},{nome:'_rels/.rels',dati:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},{nome:'xl/workbook.xml',dati:wb+'</sheets></workbook>'},{nome:'xl/_rels/workbook.xml.rels',dati:rl},{nome:'xl/styles.xml',dati:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>'});
+ return zipStore(files)}
+function esportaExcel(btn,filtriMov){btn.disabled=true;
+ Promise.all([api('esporta',Object.assign({oggetto:'movimenti'},filtriMov)),api('esporta',{oggetto:'giacenze'}),api('esporta',{oggetto:'kit'}),api('esporta',{oggetto:'assegnazioni'})]).then(function(rs){btn.disabled=false;
+  for(var i=0;i<rs.length;i++)if(!rs[i].ok)return errore(rs[i]);
+  var mov=csvRighe(rs[0].csv),gia=csvRighe(rs[1].csv),kit=csvRighe(rs[2].csv),ass=csvRighe(rs[3].csv);
+  var mags=[],chiavi={},ordine=[];gia.slice(1).forEach(function(r){if(mags.indexOf(r[0])<0)mags.push(r[0]);var k=r[1]+'\u0001'+r[2];if(!chiavi[k]){chiavi[k]={kit:r[1],codice:r[2],desc:r[3],q:{}};ordine.push(k)}chiavi[k].q[r[0]]=(chiavi[k].q[r[0]]||0)+Number(r[4])});
+  var tot=[['Kit','Codice','Descrizione'].concat(mags).concat(['Totale'])];ordine.forEach(function(k){var c=chiavi[k],s=0,r=[c.kit||'(sciolto)',c.codice,c.desc];mags.forEach(function(m){var v=c.q[m]||0;s+=v;r.push(String(v))});r.push(String(s));tot.push(r)});
+  var nm=mags.length,numTot=[];for(var q=0;q<=nm;q++)numTot.push(3+q);
+  var blob=creaXlsx([{nome:'Movimenti',righe:mov,numerici:[3]},{nome:'Giacenze',righe:gia,numerici:[4]},{nome:'Giacenze totali',righe:tot,numerici:numTot},{nome:'Kit',righe:kit,numerici:[3]},{nome:'Assegnazioni',righe:ass,numerici:[4,5,14]}]);
+  var d=new Date(),nome='magazzino_'+d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2)+'.xlsx',a=el('a',{href:URL.createObjectURL(blob),download:nome});document.body.append(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);avviso('File '+nome+' pronto.')})}
 
 /* ---------- statistiche ---------- */
 function vStatistiche(main){api('statistiche',{}).then(function(j){testata(main,'Statistiche');if(!j.ok){main.append(el('div',{class:'msg'},j.msg||j.error));return}
