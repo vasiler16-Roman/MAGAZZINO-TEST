@@ -318,9 +318,13 @@ function dialogoRichiamaTutto(j,ricarica){var err=el('div',{role:'alert'}),nota=
 
 /* ---------- assegnazioni ---------- */
 var tutteAss=false;
-function vAssegnazioni(main){api('assegnazioniElenco',{tutte:tutteAss}).then(function(j){var cb=el('input',{type:'checkbox',checked:tutteAss,onchange:function(){tutteAss=cb.checked;vAssegnazioni(main)}});
+function vAssegnazioni(main){Promise.all([api('assegnazioniElenco',{tutte:tutteAss}),api('kitElenco'),magazzini()]).then(function(rr){var j=rr[0],kl=rr[1],mg=rr[2];var cb=el('input',{type:'checkbox',checked:tutteAss,onchange:function(){tutteAss=cb.checked;vAssegnazioni(main)}});
  testata(main,'Assegnazioni',el('label',{style:'margin:0;display:flex;gap:6px;align-items:center'},cb,'Mostra anche quelle chiuse'));
  if(!j.ok){main.append(el('div',{class:'msg'},j.msg||j.error));return}
+ var off={};mg.forEach(function(m){if(m.tipo==='officina_mobile')off[m.id_magazzino]=m.nome});
+ var ko=(kl.ok?kl.kit:[]).filter(function(k){return k.stato==='attivo'&&off[k.id_magazzino]});
+ main.append(el('h2',null,'Kit presso le officine'),el('p',{class:'tenue'},'Kit trasferiti interi in un\'officina: la loro sede e\' l\'officina, quindi non risultano come assegnazioni di singoli pezzi.'),
+  tab(['Kit','Officina','Pezzi in sede','Pezzi fuori sede'],ko.map(function(k){return[k.nome,tagS(off[k.id_magazzino],'fuori'),k.pezzi_presenti,k.pezzi_fuori||0]}),{num:[2,3],vuoto:'Nessun kit si trova in un\'officina.'}),el('h2',null,'Pezzi assegnati (fuori dalla sede del loro kit o sciolti)'));
  j.assegnazioni.sort(function(x,y){return(x.kit||'zzz').localeCompare(y.kit||'zzz')||(x.id_assegnazione<y.id_assegnazione?-1:1)});
  main.append(tab(['ID','Kit','Codice','Da','Verso','Residuo','Stato',''],j.assegnazioni.map(function(a){return[a.id_assegnazione+(a.precedente?' (da '+a.precedente+')':''),a.kit||tagS('pezzo sciolto'),cod(a.codice),a.da,a.verso,a.residuo+' di '+a.quantita,tagS(a.stato,a.stato==='chiusa'?'ok':'fuori'),(perm.restituzione&&a.residuo>0)?el('button',{class:'sec',onclick:function(){dialogoRestituzione(a,function(){vAssegnazioni(main)})}},'Restituisci'):'']}),{vuoto:'Nessuna assegnazione aperta.'}))})}
 function dialogoRestituzione(a,ricarica){var q=el('input',{type:'number',min:'1',max:String(a.residuo),value:String(a.residuo)}),nota=el('input',{maxlength:200}),err=el('div',{role:'alert'});
