@@ -100,6 +100,11 @@ dialog .d-pie{padding:14px 22px;border-top:1px solid var(--linea);display:flex;g
 .perm label{display:flex;gap:8px;align-items:flex-start;margin:4px 0;color:var(--testo);font-size:14px}
 .perm label.no{color:#8A97A3}
 .pager{display:flex;gap:10px;align-items:center;margin:10px 0}
+
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;align-items:start}.wcard{background:var(--foglio);border:1px solid var(--linea);border-radius:3px;padding:14px 16px;min-width:0}.wcard.largo{grid-column:1/-1}.wcard h2{margin:0 0 6px;font-size:16px}
+.wnum{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.wtile{border:1px solid var(--linea2);border-radius:3px;padding:10px 12px}.wtile b{display:block;font-size:26px;line-height:1.1}.wtile span{display:block;font-size:13px;color:var(--tenue)}.wtile em{display:block;font-size:12px;color:var(--tenue);font-style:normal}.wtile.err b{color:var(--err)}.wtile.att b{color:var(--att)}.wtile.ok b{color:var(--ok)}
+.wbar{display:grid;grid-template-columns:minmax(80px,38%) 1fr;gap:10px;align-items:center;margin:5px 0}.wbar .wet{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wriga{display:flex;align-items:center;gap:6px;margin:1px 0}.wriga i{display:block;height:14px;border-radius:2px;min-width:0}.wriga b{font-size:13px}
+.wcfg{border-bottom:1px solid var(--linea2);padding:10px 0}.wcfg select,.wcfg input{max-width:100%}
 @media(max-width:980px){.app{grid-template-columns:1fr}.rail{position:static;height:auto}.rail nav{display:flex;flex-wrap:wrap}.rail nav button{width:auto}.due{grid-template-columns:1fr}.mag{grid-template-columns:1fr}main{padding:18px}}
 @media(prefers-reduced-motion:no-preference){.avviso{animation:su .2s ease-out}@keyframes su{from{transform:translateY(8px);opacity:0}}}
 </style>
@@ -192,27 +197,48 @@ function disegna(){
 function testata(main,titolo,dx){main.replaceChildren(el('header',null,el('h1',null,titolo),dx||null))}
 
 /* ---------- dashboard ---------- */
-function vDashboard(main){api('dashboard').then(function(j){
+var PER_ETI={'7':'ultimi 7 giorni','30':'ultimi 30 giorni','90':'ultimi 90 giorni','365':'ultimo anno','tutto':'tutto il periodo'};
+function vDashboard(main){Promise.all([api('dashboard'),api('dashboardLayoutLeggi'),api('dashboardCatalogo')]).then(function(rs){var j=rs[0],lay=rs[1],cat=rs[2];
  if(!j.ok){testata(main,'Dashboard');main.append(el('div',{class:'msg'},j.msg||j.error));return}
- testata(main,'Dashboard',el('button',{class:'sec',onclick:function(){vDashboard(main)}},'Aggiorna'));
+ testata(main,'Dashboard',el('div',{class:'azioni',style:'margin:0'},lay.ok&&cat.ok?el('button',{class:'sec',onclick:function(){dialogoPersonalizza(lay,cat,function(){vDashboard(main)})}},'Personalizza'):'',el('button',{class:'sec',onclick:function(){vDashboard(main)}},'Aggiorna')));
  var t=j.totali,a=j.assegnazioni_aperte;
  main.append(el('p',{class:'bilancio'},el('b',null,t.pezzi),' pezzi in ',t.magazzini,' magazzini, divisi in ',el('b',null,t.kit_attivi),' kit attivi',
   ' (',t.kit_incompleti?el('b',null,t.kit_incompleti+(t.kit_incompleti===1?' incompleto':' incompleti')):'nessuno incompleto',t.kit_senza_composizione?', '+t.kit_senza_composizione+' senza composizione definita':'','). ',
   a.numero?[el('b',null,a.pezzi_residui),' pezzi sono fuori sede in ',a.numero,a.numero===1?' assegnazione aperta.':' assegnazioni aperte.']:'Nessun pezzo e\' fuori sede.'));
- if(j.presso_clienti&&(j.presso_clienti.pezzi_visione||j.presso_clienti.pezzi_conto_vendita)){var pc=j.presso_clienti;
-  main.append(el('h2',null,'Presso i clienti'),el('p',null,el('b',null,pc.pezzi_visione),' pezzi in visione',pc.visioni_scadute?[' - ',el('b',{style:'color:var(--err,#b00020)'},pc.visioni_scadute+(pc.visioni_scadute===1?' scaduta':' scadute'))]:'',pc.visioni_in_scadenza?[' - ',el('b',null,pc.visioni_in_scadenza+' in scadenza')]:'','; ',el('b',null,pc.pezzi_conto_vendita),' in conto vendita.'),
-   pc.prime_scadenze.length?tab(['Cliente','Codice','Q.ta','Scadenza','Giorni'],pc.prime_scadenze.map(function(r){return[r.cliente,cod(r.codice),r.residuo,r.data_scadenza,tagScad(r)]}),{num:[2],riga:function(){vista='clienti';disegna()}}):'')}
- var max=Math.max.apply(null,j.magazzini.map(function(m){return m.pezzi_in_kit+m.pezzi_sciolti+m.pezzi_di_kit_in_prestito}).concat([1]));
- var board=el('div',{class:'foglio',style:'padding:0'});
- j.magazzini.forEach(function(m){var tot=m.pezzi_in_kit+m.pezzi_sciolti+m.pezzi_di_kit_in_prestito,w=function(x){return(x/max*100)+'%'};
-  board.append(el('div',{class:'mag'},el('div',{class:'nome'},el('b',null,m.nome),el('span',null,(TIPO_MAG[m.tipo]||m.tipo)+', '+m.kit_attivi+(m.kit_attivi===1?' kit':' kit'))),
-   el('div',null,el('div',{class:'barre',title:m.pezzi_in_kit+' nei kit, '+m.pezzi_sciolti+' sciolti, '+m.pezzi_di_kit_in_prestito+' di kit in prestito'},el('i',{class:'b1',style:'width:'+w(m.pezzi_in_kit)}),el('i',{class:'b2',style:'width:'+w(m.pezzi_sciolti)}),el('i',{class:'b3',style:'width:'+w(m.pezzi_di_kit_in_prestito)})),
-    el('div',{style:'font-size:13px;color:var(--tenue);margin-top:3px'},m.pezzi_in_kit+' nei kit, '+m.pezzi_sciolti+' sciolti'+(m.pezzi_di_kit_in_prestito?', '+m.pezzi_di_kit_in_prestito+' di kit in prestito':''))),el('div',{class:'tot'},tot)))});
- main.append(el('h2',null,'Giacenze per magazzino'),board,el('div',{class:'legenda'},el('span',null,el('i',{class:'b1'}),'nei kit'),el('span',null,el('i',{class:'b2'}),'sciolti'),el('span',null,el('i',{class:'b3'}),'di kit in prestito')));
- if(j.kit_incompleti.length){main.append(el('h2',null,'Kit incompleti'),tab(['Kit','Magazzino','Mancano'],j.kit_incompleti.map(function(k){return[k.nome,k.magazzino,k.mancano.map(function(x){return x.mancanti+' x '+x.codice}).join(', ')+(k.codici_mancanti>k.mancano.length?' e altri '+(k.codici_mancanti-k.mancano.length):'')]}),{riga:function(i){kitScelto=j.kit_incompleti[i].id_kit;vista='kit';disegna()}}))}
- if(j.sotto_scorta.length)main.append(el('h2',null,'Sotto la scorta minima'),tab(['Codice','Descrizione','Presenti','Scorta minima'],j.sotto_scorta.map(function(x){return[cod(x.codice),x.descrizione,x.presenti,x.scorta_minima]}),{num:[2,3]}));
- if(j.scarichi_non_classificati.numero)main.append(el('p',{class:'tenue',style:'margin-top:18px'},'Ci sono '+j.scarichi_non_classificati.numero+' scarichi precedenti al nuovo sistema ('+j.scarichi_non_classificati.pezzi+' pezzi). Restano non classificati: non sono consumi.'));
- main.append(el('h2',null,'Ultimi movimenti'),tab(['Data','Tipo','Codice','Q.ta','Kit','Utente'],j.ultimi_movimenti.map(function(m){return[m.data_ora,m.tipo,cod(m.codice),m.quantita,m.kit,m.utente]}),{num:[3]}))})}
+ if(!lay.ok||!cat.ok){main.append(el('div',{class:'msg'},(lay.msg||lay.error||cat.msg||cat.error)));return}
+ var info={};cat.catalogo.forEach(function(w){info[w.id]=w});
+ main.append(el('p',{class:'tenue',style:'margin:0 0 8px'},lay.origine==='personale'?'Disposizione personale.':(lay.origine==='predefinito'?'Disposizione predefinita dal Moderatore. Usa Personalizza per sceglierne una tua.':'Disposizione iniziale. Usa Personalizza per scegliere cosa vedere.')));
+ var grid=el('div',{class:'wgrid'});main.append(grid);
+ if(!lay.layout.widgets.length)grid.append(el('p',{class:'tenue'},'Nessun widget scelto. Usa Personalizza per aggiungerne.'));
+ lay.layout.widgets.forEach(function(w){var c=info[w.id];if(!c)return;var corpo=el('div',null,el('p',{class:'tenue'},'Carico...')),flt=[];
+  if(w.periodo||c.periodo)flt.push(PER_ETI[w.periodo||c.periodo]);if(w.id_magazzino){var m=(cat.magazzini.filter(function(x){return x.id_magazzino===w.id_magazzino})[0]||{}).nome;flt.push(m||w.id_magazzino)}if(w.cliente)flt.push(w.cliente);
+  var card=el('section',{class:'wcard'},el('h2',null,c.titolo),c.filtri.length&&flt.length?el('p',{class:'tenue',style:'margin:0 0 8px;font-size:13px'},flt.join(' - ')):'',corpo);grid.append(card);
+  api('dashboardWidget',{id:w.id,filtri:{periodo:w.periodo,id_magazzino:w.id_magazzino,cliente:w.cliente}}).then(function(r){
+   if(!r.ok){corpo.replaceChildren(el('div',{class:'msg'},r.msg||r.error));return}
+   if(r.tipo==='tabella'||(r.righe&&r.righe.length))card.classList.add('largo');corpo.replaceChildren(disegnaWidget(r))},function(){corpo.replaceChildren(el('div',{class:'msg'},'Impossibile caricare questo widget.'))})});
+ var nn=j.scarichi_non_classificati;if(nn.numero)main.append(el('p',{class:'tenue',style:'margin-top:18px'},'Ci sono '+nn.numero+' scarichi precedenti al nuovo sistema ('+nn.pezzi+' pezzi): restano "non classificati" e non sono considerati consumi.'))})}
+function disegnaWidget(r){var out=el('div');
+ if(r.voci&&r.tipo==='numeri')out.append(el('div',{class:'wnum'},r.voci.map(function(v){return el('div',{class:'wtile'+(v.stato?' '+v.stato:'')},el('b',null,String(v.valore)),el('span',null,v.etichetta),v.nota?el('em',null,v.nota):'')})));
+ if(r.tipo==='barre'){if(!r.voci.length)out.append(el('p',{class:'tenue'},'Nessun dato nel periodo.'));else{var multi=!!r.serie,mx=1;r.voci.forEach(function(v){(multi?v.valori:[v.valore]).forEach(function(x){if(x>mx)mx=x})});
+  if(multi)out.append(el('div',{class:'legenda'},r.serie.map(function(n,i){return el('span',null,el('i',{class:'b'+(i+1)}),n)})));
+  r.voci.forEach(function(v){var vals=multi?v.valori:[v.valore];out.append(el('div',{class:'wbar'},el('span',{class:'wet',title:v.etichetta},v.etichetta),el('div',null,vals.map(function(x,i){return el('div',{class:'wriga'},el('i',{class:'b'+(i+1),style:'width:'+Math.max(x/mx*100,x?1.5:0)+'%'}),el('b',null,String(x)))}))))})}}
+ if(r.colonne&&(r.tipo==='tabella'||r.righe)){var rig=r.righe||[];if(r.tipo==='tabella'||rig.length)out.append(tab(r.colonne,rig.map(function(x){return x.map(function(c,i){return i===0&&/^[A-Z0-9]/.test(String(c))&&r.colonne[0]==='Codice'?cod(c):c})}),{num:r.num||[],vuoto:r.vuoto||'Nessun dato.'}))}
+ if(r.nota)out.append(el('p',{class:'tenue',style:'font-size:13px'},r.nota));return out}
+function dialogoPersonalizza(lay,cat,fatto){var voci=lay.layout.widgets.map(function(w){return Object.assign({},w)}),info={};cat.catalogo.forEach(function(w){info[w.id]=w});
+ var lista=el('div'),err=el('div',{role:'alert'}),aggiungi=sel([['','Scegli un widget da aggiungere...']].concat(cat.catalogo.map(function(w){return[w.id,w.gruppo+' - '+w.titolo]})));
+ function disegna(){lista.replaceChildren();if(!voci.length)lista.append(el('p',{class:'tenue'},'Nessun widget: la dashboard resta vuota.'));
+  voci.forEach(function(w,i){var c=info[w.id],r=el('div',{class:'wcfg'},el('div',null,el('b',null,c.titolo),el('div',{class:'tenue',style:'font-size:13px'},c.desc)));var ctr=el('div',{class:'azioni',style:'margin:4px 0 0;align-items:center'});
+   if(c.filtri.indexOf('periodo')>=0){var sp=sel(cat.periodi.map(function(p){return[p,PER_ETI[p]]}),w.periodo||c.periodo||'tutto');sp.setAttribute('aria-label','Periodo');sp.onchange=function(){w.periodo=sp.value};ctr.append(sp)}
+   if(c.filtri.indexOf('id_magazzino')>=0){var sm=sel([['','Tutti i luoghi']].concat(cat.magazzini.map(function(m){return[m.id_magazzino,m.nome]})),w.id_magazzino||'');sm.setAttribute('aria-label','Luogo');sm.onchange=function(){if(sm.value)w.id_magazzino=sm.value;else delete w.id_magazzino};ctr.append(sm)}
+   if(c.filtri.indexOf('cliente')>=0){var ic=el('input',{placeholder:'Cliente (tutti)',maxlength:120,value:w.cliente||'','aria-label':'Cliente'});ic.oninput=function(){if(ic.value.trim())w.cliente=ic.value.trim();else delete w.cliente};ctr.append(ic)}
+   ctr.append(el('button',{class:'sec',type:'button',disabled:i===0,'aria-label':'Sposta su',onclick:function(){voci.splice(i-1,0,voci.splice(i,1)[0]);disegna()}},'Su'),el('button',{class:'sec',type:'button',disabled:i===voci.length-1,'aria-label':'Sposta giu',onclick:function(){voci.splice(i+1,0,voci.splice(i,1)[0]);disegna()}},'Giu'),el('button',{class:'sec',type:'button',onclick:function(){voci.splice(i,1);disegna()}},'Togli'));
+   r.append(ctr);lista.append(r)})}
+ disegna();var bott=[{testo:'Annulla',classe:'sec',valore:false}];
+ function salva(op,msg){return function(chiudi,x){err.replaceChildren();if(voci.length>30){err.append(el('div',{class:'msg'},'Al massimo 30 widget.'));return}occupato(x,function(){return api(op,{layout:{widgets:voci}})}).then(function(r){if(!r.ok){err.replaceChildren(el('div',{class:'msg'},r.msg||r.error));return}chiudi(true);avviso(msg);fatto()})}}
+ bott.push({testo:'Torna alla disposizione predefinita',classe:'sec',fai:function(chiudi,x){occupato(x,function(){return api('dashboardLayoutReimposta')}).then(function(r){if(!r.ok){err.replaceChildren(el('div',{class:'msg'},r.msg||r.error));return}chiudi(true);avviso('Disposizione personale eliminata.');fatto()})}});
+ if(utente.ruolo==='moderatore')bott.push({testo:'Salva come predefinita per tutti',classe:'sec',fai:salva('dashboardPredefinitoSalva','Disposizione predefinita salvata: la vedra\' chi non ha una disposizione personale.')});
+ bott.push({testo:'Salva la mia disposizione',fai:salva('dashboardLayoutSalva','Disposizione salvata.')});
+ dialogo('Personalizza la dashboard',el('div',null,el('p',{class:'tenue',style:'margin-top:0'},'Scegli i widget, il loro ordine e il periodo o il luogo da considerare. La disposizione ti segue su qualsiasi dispositivo.'),lista,el('div',{class:'azioni',style:'align-items:center'},aggiungi,el('button',{class:'sec',type:'button',onclick:function(){if(!aggiungi.value)return;if(voci.length>=30){err.replaceChildren(el('div',{class:'msg'},'Al massimo 30 widget.'));return}voci.push({id:aggiungi.value});aggiungi.value='';err.replaceChildren();disegna()}},'Aggiungi')),err),bott)}
 
 /* ---------- kit ---------- */
 var kitScelto=null,kitFiltro={q:'',mag:'',stato:'attivo'};
