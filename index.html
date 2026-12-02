@@ -227,17 +227,23 @@ function dettaglioKit(box,k,ricarica){box.replaceChildren(el('div',{class:'vuoto
  api('kitDettaglio',{id_kit:k.id_kit}).then(function(j){if(!j.ok){box.replaceChildren(el('div',{class:'msg'},j.msg||j.error));return}
   var corpo=el('div',{class:'corpo'}),def=j.composizione_definita;
   var mags=cache.mag||[],nomeMag=(mags.filter(function(m){return m.id_magazzino===j.kit.id_magazzino})[0]||{}).nome||'-';
-  if(def){corpo.append(tab(['Codice','Descrizione','Previsti','Presenti','Scarto'],j.composizione.map(function(r){var c=r.differenza<0?'neg':r.differenza>0?'pos':'zero';return[cod(r.codice),r.descrizione,r.prevista,r.presente,el('span',{class:'scarto '+c},r.differenza>0?'+'+r.differenza:r.differenza===0?'OK':String(r.differenza))]}),{num:[2,3,4]}));
+  if(def){var conF=j.pezzi_fuori>0||j.non_localizzati>0;
+   corpo.append(tab(conF?['Codice','Descrizione','Previsti','In sede','Fuori sede','Non localizzati']:['Codice','Descrizione','Previsti','Presenti','Scarto'],j.composizione.map(function(r){if(conF)return[cod(r.codice),r.descrizione,r.prevista,r.presente,r.fuori,r.non_localizzato?el('span',{class:'scarto neg'},String(r.non_localizzato)):'0'];var c=r.differenza<0?'neg':r.differenza>0?'pos':'zero';return[cod(r.codice),r.descrizione,r.prevista,r.presente,el('span',{class:'scarto '+c},r.differenza>0?'+'+r.differenza:r.differenza===0?'OK':String(r.differenza))]}),{num:conF?[2,3,4,5]:[2,3,4]}));
    if(j.presenti_non_previsti.length)corpo.append(el('h2',null,'Presenti ma non previsti'),tab(['Codice','Descrizione','Presenti'],j.presenti_non_previsti.map(function(r){return[cod(r.codice),r.descrizione,r.presente]}),{num:[2]}))}
   else{corpo.append(el('p',{class:'tenue'},'La composizione prevista non e\' ancora definita. Contenuto attuale del kit:'),tab(['Codice','Descrizione','Presenti'],j.presenti_non_previsti.map(function(r){return[cod(r.codice),r.descrizione,r.presente]}),{num:[2],vuoto:'Il kit e\' vuoto.'}))}
-  if(j.assegnati_fuori.length)corpo.append(el('h2',null,'Pezzi fuori sede'),tab(['Assegnazione','Codice','Residuo','Verso'],j.assegnati_fuori.map(function(a){return[a.id_assegnazione,cod(a.codice),a.residuo,tagS(a.verso,'fuori')]}),{num:[2]}));
+  if(j.fuori_sede&&j.fuori_sede.length){var nomeSede=nomeMag;corpo.append(el('h2',null,'Pezzi fuori sede'),tab(['Codice','Q.ta','Presso','Dal','Giorni','Da assegnazione',''],j.fuori_sede.map(function(a){var az2=el('div',{class:'azioni',style:'margin:0'});
+    if(perm.assegnazione&&j.kit.stato==='attivo')az2.append(el('button',{class:'sec',onclick:function(){dialogoPassa(a,ricarica)}},'Passa a un altro tecnico'));
+    if(perm.restituzione&&j.kit.stato==='attivo')az2.append(el('button',{class:'sec',onclick:function(){dialogoRestituzione({id_assegnazione:a.id_assegnazione,codice:a.codice,residuo:a.residuo,verso:a.verso,da:nomeSede},ricarica)}},'Richiama'));
+    return[cod(a.codice),a.residuo,tagS(a.verso,'fuori'),String(a.dal||'').slice(0,10),a.giorni,a.precedente||'-',az2]}),{num:[1,4]}))}
   var az=el('div',{class:'azioni'});
   if(perm.gestisci_kit&&j.kit.stato==='attivo')az.append(el('button',{onclick:function(){editorComposizione(j,ricarica)}},def?'Modifica composizione':'Definisci composizione'));
   if(perm.trasferimento&&j.kit.stato==='attivo')az.append(el('button',{class:'sec',onclick:function(){dialogoTrasferimento(j,ricarica)}},'Trasferisci in un altro magazzino'));
-  if(perm.assegnazione&&j.kit.stato==='attivo')az.append(el('button',{class:'sec',onclick:function(){dialogoAssegnaDaKit(j,ricarica)}},'Assegna un pezzo'));
+  if(perm.assegnazione&&j.kit.stato==='attivo')az.append(el('button',{class:'sec',onclick:function(){dialogoDistribuisci(j,ricarica)}},'Distribuisci su una o piu\' officine'));
+  if(perm.restituzione&&j.kit.stato==='attivo'&&j.fuori_sede&&j.fuori_sede.length)az.append(el('button',{class:'sec',onclick:function(){dialogoRichiamaTutto(j,ricarica)}},'Richiama tutti i pezzi fuori'));
   if(perm.storico)az.append(el('button',{class:'sec',onclick:function(){storicoKit(j.kit)}},'Storico del kit'));
   corpo.append(az);
-  box.replaceChildren(el('div',{class:'distinta'},el('div',{class:'testa'},el('h2',null,j.kit.nome),el('div',null,tagS(nomeMag),' ',j.kit.stato==='attivo'?'':tagS('archiviato','att'),' ',def?tagS('composizione definita','ok'):tagS('composizione da definire','att'))),corpo))})}
+  box.replaceChildren(el('div',{class:'distinta'},el('div',{class:'testa'},el('h2',null,j.kit.nome),el('div',null,tagS(nomeMag),' ',j.kit.stato==='attivo'?'':tagS('archiviato','att'),' ',def?tagS('composizione definita','ok'):tagS('composizione da definire','att'),' ',tagS(STATO_DIST[j.stato_distribuzione]||'','fuori'))),corpo))})}
+var STATO_DIST={completo:'completo',parzialmente_distribuito:'parzialmente distribuito',interamente_distribuito:'interamente distribuito',incompleto:'incompleto (pezzi non localizzati)'};
 function storicoKit(kit){api('kitStorico',{id_kit:kit.id_kit}).then(function(j){if(!j.ok)return errore(j);dialogo('Storico di '+kit.nome,tab(['Data','Tipo','Codice','Q.ta','Da','A','Utente'],j.movimenti.slice(0,60).map(function(m){return[m.data_ora,m.tipo,cod(m.codice),m.quantita,m.da,m.a,m.utente]}),{num:[3],vuoto:'Nessun movimento.'}),[{testo:'Chiudi',valore:true}])})}
 function editorComposizione(j,ricarica){
  articoli().then(function(art){
@@ -258,8 +264,9 @@ function editorComposizione(j,ricarica){
 function dialogoTrasferimento(j,ricarica){magazzini(true).then(function(m){
  var dest=magUsabili(m).filter(function(x){return x.id_magazzino!==j.kit.id_magazzino}),s=sel(dest.map(function(x){return[x.id_magazzino,x.nome+' ('+(TIPO_MAG[x.tipo]||x.tipo)+')']})),nota=el('input',{maxlength:200}),err=el('div',{role:'alert'});
  var pezzi=j.composizione_definita?j.composizione.reduce(function(a,r){return a+r.presente},0)+j.presenti_non_previsti.reduce(function(a,r){return a+r.presente},0):j.presenti_non_previsti.reduce(function(a,r){return a+r.presente},0);
- dialogo('Trasferisci '+j.kit.nome,el('div',null,el('p',null,'Il kit passa intero, con identita\' e composizione invariate: nessuna copia. Pezzi presenti: ',el('b',null,pezzi),'.'),campo('Magazzino di destinazione',s),campo('Nota (facoltativa)',nota),err),
-  [{testo:'Annulla',classe:'sec',valore:false},{testo:'Trasferisci',fai:function(chiudi,x){occupato(x,function(){return api('kitTrasferisci',{id_kit:j.kit.id_kit,id_magazzino_dest:s.value,nota:nota.value,id_richiesta:nuovoId()})}).then(function(r){
+ var cf=el('input',{type:'checkbox'}),avv=j.pezzi_fuori>0?el('div',{class:'msg'},el('p',null,'Attenzione: ',el('b',null,j.pezzi_fuori),' pezzi di questo kit sono presso altre officine: '+j.fuori_sede.map(function(f){return f.codice+' x'+f.residuo+' ('+f.verso+')'}).join(', ')+'. Si sposta solo cio\' che e\' presente; i pezzi fuori restano assegnati e collegati al kit e, quando rientrano, vanno alla nuova sede.'),el('label',{style:'display:flex;gap:6px;align-items:center'},cf,'Confermo: sposta solo i pezzi presenti')):null;
+ dialogo('Trasferisci '+j.kit.nome,el('div',null,el('p',null,'Il kit passa con identita\' e composizione invariate: nessuna copia. Pezzi presenti: ',el('b',null,pezzi),'.'),campo('Magazzino di destinazione',s),campo('Nota (facoltativa)',nota),avv||'',err),
+  [{testo:'Annulla',classe:'sec',valore:false},{testo:'Trasferisci',fai:function(chiudi,x){if(j.pezzi_fuori>0&&!cf.checked){err.replaceChildren(el('div',{class:'msg'},'Spunta la conferma per spostare solo i pezzi presenti.'));return}occupato(x,function(){return api('kitTrasferisci',{id_kit:j.kit.id_kit,id_magazzino_dest:s.value,nota:nota.value,conferma_fuori:cf.checked,id_richiesta:nuovoId()})}).then(function(r){
    if(!r.ok){err.replaceChildren(el('div',{class:'msg'},r.msg||r.error));return}chiudi(true);avviso(r.gia_eseguita?'Richiesta gia\' eseguita: nessun secondo spostamento.':'Kit trasferito ('+r.pezzi+' pezzi).');ricarica()})}}])})}
 function dialogoAssegnaDaKit(j,ricarica){magazzini().then(function(m){
  var pres=(j.composizione_definita?j.composizione.filter(function(r){return r.presente>0}).map(function(r){return{codice:r.codice,presente:r.presente}}):[]).concat(j.presenti_non_previsti.map(function(r){return{codice:r.codice,presente:r.presente}}));
@@ -282,6 +289,32 @@ function dialogoAssegnaSciolto(s,ricarica){magazzini().then(function(m){var dest
  dialogo('Assegna '+s.codice,el('div',null,el('p',null,'Disponibili in ',s.magazzino,': ',el('b',null,s.quantita),'.'),campo('Quantita\'',q),campo('Verso il magazzino',sd),campo('Nota (facoltativa)',nota),err),[{testo:'Annulla',classe:'sec',valore:false},{testo:'Assegna',fai:function(chiudi,x){
   if(!qtaOk(q.value)){err.replaceChildren(el('div',{class:'msg'},'La quantita\' deve essere un numero intero da 1 a 9999.'));return}
   occupato(x,function(){return api('assegna',{id_magazzino_origine:s.id_magazzino,id_magazzino_dest:sd.value,codice:s.codice,quantita:Number(q.value),nota:nota.value,id_richiesta:nuovoId()})}).then(function(j){if(!j.ok){err.replaceChildren(el('div',{class:'msg'},j.msg||j.error));return}chiudi(true);avviso('Assegnazione '+j.id_assegnazione+' creata.');ricarica()})}}])})}
+
+function dialogoDistribuisci(j,ricarica){magazzini(true).then(function(m){
+ var pres=(j.composizione_definita?j.composizione.filter(function(r){return r.presente>0}).map(function(r){return{codice:r.codice,presente:r.presente}}):[]).concat(j.presenti_non_previsti.map(function(r){return{codice:r.codice,presente:r.presente}}));
+ if(!pres.length){avviso('Il kit non ha pezzi presenti da distribuire.',true);return}
+ var dest=magUsabili(m).filter(function(x){return x.id_magazzino!==j.kit.id_magazzino}),idr=nuovoId(),err=el('div',{role:'alert'}),nota=el('input',{maxlength:200});
+ var righe=pres.map(function(r){var q=el('input',{type:'number',min:'0',max:String(r.presente),value:'0',style:'width:80px'}),d=sel([['','- scegli -']].concat(dest.map(function(x){return[x.id_magazzino,x.nome]})));return{r:r,q:q,d:d}});
+ var t=el('table');t.append(el('tr',null,el('th',null,'Codice'),el('th',null,'In sede'),el('th',null,'Da assegnare'),el('th',null,'Verso')));
+ righe.forEach(function(x){t.append(el('tr',null,el('td',null,cod(x.r.codice)),el('td',null,String(x.r.presente)),el('td',null,x.q),el('td',null,x.d)))});
+ dialogo('Distribuisci '+j.kit.nome,el('div',null,el('p',{class:'tenue'},'Scegli quanti pezzi di ogni codice assegnare e a quale officina. Le righe a 0 restano nel magazzino. Il kit resta uno solo e i pezzi restano "del kit".'),t,campo('Nota (facoltativa)',nota),err),
+  [{testo:'Annulla',classe:'sec',valore:false},{testo:'Distribuisci',fai:function(chiudi,x){var out=[];
+   for(var i=0;i<righe.length;i++){var q=righe[i].q.value;if(q===''||q==='0')continue;if(!qtaOk(q)||Number(q)>righe[i].r.presente){err.replaceChildren(el('div',{class:'msg'},'Controlla la quantita\' di '+righe[i].r.codice+'.'));return}
+    if(!righe[i].d.value){err.replaceChildren(el('div',{class:'msg'},'Scegli l\'officina per '+righe[i].r.codice+'.'));return}
+    out.push({codice:righe[i].r.codice,quantita:Number(q),id_magazzino_dest:righe[i].d.value})}
+   if(!out.length){err.replaceChildren(el('div',{class:'msg'},'Indica almeno un pezzo da assegnare.'));return}
+   occupato(x,function(){return api('assegnaMultipla',{id_kit:j.kit.id_kit,righe:out,nota:nota.value,id_richiesta:idr})}).then(function(r){if(!r.ok){err.replaceChildren(el('div',{class:'msg'},r.msg||r.error));return}chiudi(true);avviso(r.gia_eseguita?'Richiesta gia\' eseguita.':'Kit distribuito: '+r.assegnazioni.length+' assegnazioni su '+r.destinazioni+' officine.');ricarica()})}}])})}
+function dialogoPassa(f,ricarica){magazzini(true).then(function(m){
+ var dest=magUsabili(m).filter(function(x){return x.tipo==='officina_mobile'&&x.id_magazzino!==f.id_magazzino});
+ if(!dest.length){avviso('Non ci sono altre officine mobili a cui passare i pezzi.',true);return}
+ var sd=sel(dest.map(function(x){return[x.id_magazzino,x.nome]})),q=el('input',{type:'number',min:'1',max:String(f.residuo),value:String(f.residuo)}),nota=el('input',{maxlength:200}),err=el('div',{role:'alert'}),idr=nuovoId();
+ dialogo('Passa '+f.codice+' a un altro tecnico',el('div',null,el('p',null,'Ora i pezzi sono presso ',el('b',null,f.verso),' (',f.residuo,'). Restano collegati al loro kit.'),campo('Quantita\'',q),campo('Passa a',sd),campo('Nota (facoltativa)',nota),err),
+  [{testo:'Annulla',classe:'sec',valore:false},{testo:'Passa',fai:function(chiudi,x){if(!qtaOk(q.value)){err.replaceChildren(el('div',{class:'msg'},'La quantita\' deve essere un numero intero da 1 a 9999.'));return}
+   occupato(x,function(){return api('passaComponenti',{id_assegnazione:f.id_assegnazione,quantita:Number(q.value),id_magazzino_dest:sd.value,nota:nota.value,id_richiesta:idr})}).then(function(r){if(!r.ok){err.replaceChildren(el('div',{class:'msg'},r.msg||r.error));return}chiudi(true);avviso(r.gia_eseguita?'Richiesta gia\' eseguita.':'Passaggio registrato.');ricarica()})}}])})}
+function dialogoRichiamaTutto(j,ricarica){var err=el('div',{role:'alert'}),nota=el('input',{maxlength:200}),idr=nuovoId();
+ dialogo('Richiama i pezzi di '+j.kit.nome,el('div',null,el('p',null,'Tornano alla sede attuale del kit:'),tab(['Codice','Q.ta','Presso'],j.fuori_sede.map(function(a){return[cod(a.codice),a.residuo,a.verso]}),{num:[1]}),campo('Nota (facoltativa)',nota),err),
+  [{testo:'Annulla',classe:'sec',valore:false},{testo:'Richiama tutto',fai:function(chiudi,x){
+   occupato(x,function(){return api('restituisciMultipla',{righe:j.fuori_sede.map(function(a){return{id_assegnazione:a.id_assegnazione,quantita:a.residuo}}),nota:nota.value,id_richiesta:idr})}).then(function(r){if(!r.ok){err.replaceChildren(el('div',{class:'msg'},r.msg||r.error));return}chiudi(true);avviso(r.gia_eseguita?'Richiesta gia\' eseguita.':'Pezzi rientrati ('+r.righe+' righe).');ricarica()})}}])}
 
 /* ---------- assegnazioni ---------- */
 var tutteAss=false;
