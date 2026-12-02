@@ -347,19 +347,21 @@ var fCli={mod:'',cli:''};
 function tagScad(r){if(r.scadenza==='')return tagS('nessuna scadenza');var g=r.giorni_residui;return tagS(r.scadenza==='scaduta'?'scaduta da '+(-g)+(g===-1?' giorno':' giorni'):(g===0?'scade oggi':g+(g===1?' giorno':' giorni')),r.scadenza==='ok'?'ok':(r.scadenza==='scaduta'?'err':'att'))}
 function vClienti(main){Promise.all([api('pressoClienti'),api('venditeClienti')]).then(function(rs){var j=rs[0],v=rs[1];testata(main,'Presso i clienti',el('button',{class:'sec',onclick:function(){vClienti(main)}},'Aggiorna'));
  if(!j.ok){main.append(el('div',{class:'msg'},j.msg||j.error));return}
- var vis=j.righe.filter(function(x){return x.modalita==='VISIONE'}),cv=j.righe.filter(function(x){return x.modalita!=='VISIONE'}),ven=v.ok?v.righe:[];
- var nomi=[];j.righe.concat(ven).forEach(function(r){if(r.cliente&&nomi.indexOf(r.cliente)<0)nomi.push(r.cliente)});nomi.sort();
+ var vis=j.righe.filter(function(x){return x.modalita==='VISIONE'}),cv=j.righe.filter(function(x){return x.modalita!=='VISIONE'}),ven=v.ok?v.righe:[],ass=v.ok?(v.assistenza||[]):[];
+ var nomi=[];j.righe.concat(ven,ass).forEach(function(r){if(r.cliente&&nomi.indexOf(r.cliente)<0)nomi.push(r.cliente)});nomi.sort();
  var sc=sel([['','Tutti i clienti']].concat(nomi.map(function(n){return[n,n]})),fCli.cli),ris=el('div');
  function bott(x,vendi,proroga){var az=el('div',{class:'azioni',style:'margin:0'});
   if(vendi&&perm.scarico)az.append(el('button',{class:'sec',onclick:function(){dialogoVendiPresso(x,function(){vClienti(main)})}},'Venduto'));
   if(perm.restituzione)az.append(el('button',{class:'sec',onclick:function(){dialogoRestituzione({id_assegnazione:x.id_assegnazione,codice:x.codice,residuo:x.residuo,verso:x.cliente,da:x.kit||'il magazzino di origine'},function(){vClienti(main)})}},'Riconsegna'));
   if(proroga&&perm.gestisci_guest)az.append(el('button',{class:'sec',onclick:function(){dialogoProroga(x,function(){vClienti(main)})}},'Proroga'));return az}
  function disegnaT(){fCli.cli=sc.value;var f=function(x){return!fCli.cli||x.cliente===fCli.cli};
-  var a=vis.filter(f),b=cv.filter(f),c=ven.filter(f);
+  var a=vis.filter(f),b=cv.filter(f),c=ven.filter(f),d=ass.filter(f);
   ris.replaceChildren(el('h2',null,'In visione'),el('p',{class:'tenue',style:'margin-top:0'},'Pezzi lasciati al cliente in prova, con scadenza. Restano suoi finche\' non vengono venduti o riconsegnati.'),
    tab(['Cliente','Kit','Codice','Q.ta','Dal','Scadenza','Rif.',''],a.map(function(x){return[x.cliente,x.kit||'-',cod(x.codice),x.residuo,x.dal,el('span',null,x.data_scadenza+' ',tagScad(x)),x.riferimento,bott(x,true,true)]}),{num:[3],vuoto:'Nessun pezzo in visione.'}),
    el('h2',null,'Venduto'),el('p',{class:'tenue',style:'margin-top:0'},'Vendite registrate, piu\' recenti per prime. In cima i pezzi in conto vendita: sono dal cliente ma ancora da registrare come venduti (nessuna scadenza).'),
-   tab(['Cliente','Stato','Kit','Codice','Q.ta','Data','Rif.',''],b.map(function(x){return[x.cliente,tagS('in conto vendita','att'),x.kit||'-',cod(x.codice),x.residuo,x.dal,x.riferimento,bott(x,true,false)]}).concat(c.map(function(x){return[x.cliente,tagS('venduto','ok'),x.kit||'-',cod(x.codice),x.quantita,x.data,x.riferimento,'']})),{num:[4],vuoto:'Nessuna vendita registrata.'}))}
+   tab(['Cliente','Stato','Kit','Codice','Q.ta','Data','Rif.',''],b.map(function(x){return[x.cliente,tagS('in conto vendita','att'),x.kit||'-',cod(x.codice),x.residuo,x.dal,x.riferimento,bott(x,true,false)]}).concat(c.map(function(x){return[x.cliente,tagS('venduto','ok'),x.kit||'-',cod(x.codice),x.quantita,x.data,x.riferimento,'']})),{num:[4],vuoto:'Nessuna vendita registrata.'}),
+   el('h2',null,'Usato in assistenza'),el('p',{class:'tenue',style:'margin-top:0'},'Pezzi montati presso il cliente durante un intervento: escono dal magazzino e non tornano. Dal piu\' recente.'),
+   tab(['Cliente','Kit','Codice','Q.ta','Data intervento','N. rapporto','Registrato da'],d.map(function(x){return[x.cliente,x.kit||'-',cod(x.codice),x.quantita,x.data,x.riferimento,x.utente]}),{num:[3],vuoto:'Nessun uso in assistenza registrato.'}))}
  sc.onchange=disegnaT;
  main.append(el('div',{class:'filtri'},campo('Cliente',sc)),ris);disegnaT()})}
 function dialogoOrigine(o){var sc=sel(o.pezzi.map(function(p){return[p.codice,p.codice+' ('+p.max+')']})),q=el('input',{type:'number',min:'1',max:'9999',value:'1'});
